@@ -16,13 +16,6 @@ import { CorrectionAnnexesList } from "@/components/CorrectionAnnexesList";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -35,20 +28,13 @@ import {
 import { useAuth } from "@/lib/auth";
 import {
   getCommande,
-  changeCommandeStatus,
-  allowedNextStatuses,
-  COMMANDE_STATUSES,
   markMontureClientCalled,
   markMontureClientReceived,
   markReceptionClientCalled,
-  deliverCommande,
-  submitQualityCheck,
   listCommandeVersements,
   restoreCommande,
   resolveCasse,
   type CommandeStatus,
-  type AppRole,
-  type PaymentMode,
 } from "@/lib/commandes.functions";
 import {
   STATUS_LABELS,
@@ -59,9 +45,7 @@ import {
   EYES_ORDERED_LABELS,
 } from "@/lib/commande-labels";
 import { Phone, PackageCheck, CheckCircle2, RefreshCw } from "lucide-react";
-import { CasseDialog, type CasseEye } from "@/components/CasseDialog";
-import { LivraisonDialog } from "@/components/LivraisonDialog";
-import { QualityCheckDialog, type QualityCheckPayload } from "@/components/QualityCheckDialog";
+import { CommandeQuickActions } from "@/components/CommandeQuickActions";
 import { ROLE_LABELS, type AppRole as AuthRole } from "@/lib/auth";
 
 import { pickupWhatsappNumber, type WhatsappMessageKind } from "@/lib/whatsapp-pickup";
@@ -120,12 +104,9 @@ function CommandeDetailPage() {
   const qc = useQueryClient();
 
   const fetchOne = useServerFn(getCommande);
-  const doChange = useServerFn(changeCommandeStatus);
   const doMarkCalled = useServerFn(markMontureClientCalled);
   const doMarkReceived = useServerFn(markMontureClientReceived);
   const doMarkReceptionCalled = useServerFn(markReceptionClientCalled);
-  const doDeliver = useServerFn(deliverCommande);
-  const doQuality = useServerFn(submitQualityCheck);
   const doRestore = useServerFn(restoreCommande);
   const doResolveCasse = useServerFn(resolveCasse);
 
@@ -159,79 +140,11 @@ function CommandeDetailPage() {
     !montureReceived &&
     cmd?.status &&
     ["verre_recu", "en_montage"].includes(cmd.status);
-  const blockedEnMontage = needsClientFrame && !montureReceived;
-
-  const nextOptions = useMemo<CommandeStatus[]>(() => {
-    if (!cmd || !role) return [];
-    return allowedNextStatuses(role as AppRole, cmd.status as CommandeStatus, (cmd as any).type);
-  }, [cmd, role]);
-
-  const [selectedNext, setSelectedNext] = useState<CommandeStatus | "">("");
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [casseOpen, setCasseOpen] = useState(false);
-  const [livraisonOpen, setLivraisonOpen] = useState(false);
-  const [qualityOpen, setQualityOpen] = useState(false);
   const [workSheetOpen, setWorkSheetOpen] = useState(false);
   const [editInfosOpen, setEditInfosOpen] = useState(false);
   const [commanderFournisseurOpen, setCommanderFournisseurOpen] = useState(false);
   const [commanderCasseOpen, setCommanderCasseOpen] = useState(false);
 
-  const changeMut = useMutation({
-    mutationFn: (
-      casse?: { casse_eye: CasseEye; casse_note: string | null },
-    ) =>
-      doChange({
-        data: {
-          id,
-          new_status: selectedNext as CommandeStatus,
-          ...(casse
-            ? { casse_eye: casse.casse_eye, casse_note: casse.casse_note }
-            : {}),
-        },
-      }),
-    onSuccess: () => {
-      toast.success("Statut mis à jour");
-      if (
-        selectedNext === "verre_recu" &&
-        needsClientFrame &&
-        cmd?.clients?.nom_complet
-      ) {
-        toast(
-          `📞 ${cmd.numero_commande ?? ""} — Verre reçu. Appeler ${cmd.clients.nom_complet} pour qu'il apporte sa monture avant de démarrer le montage.`,
-          { duration: 10000 },
-        );
-      }
-      if (selectedNext === "en_reception" && cmd?.clients?.nom_complet) {
-        toast(
-          `📞 Commande ${cmd.numero_commande ?? ""} — En réception. Appeler ${cmd.clients.nom_complet} pour qu'il vienne récupérer ses lunettes.`,
-          { duration: 10000 },
-        );
-      }
-      setSelectedNext("");
-      setConfirmOpen(false);
-      setCasseOpen(false);
-      qc.invalidateQueries({ queryKey: ["commande", id] });
-      qc.invalidateQueries({ queryKey: ["commandes-list"] });
-    },
-    onError: (e: Error) => {
-      toast.error(e.message);
-      setConfirmOpen(false);
-      setCasseOpen(false);
-    },
-  });
-
-  const markCasseSentMut = useMutation({
-    mutationFn: () =>
-      doChange({
-        data: { id, new_status: "verre_commande" as CommandeStatus },
-      }),
-    onSuccess: () => {
-      toast.success("Casse marquée comme envoyée au fournisseur");
-      qc.invalidateQueries({ queryKey: ["commande", id] });
-      qc.invalidateQueries({ queryKey: ["commandes-list"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
 
   const calledMut = useMutation({
     mutationFn: (vars?: { via_app?: boolean }) =>
@@ -264,41 +177,6 @@ function CommandeDetailPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const deliverMut = useMutation({
-    mutationFn: (payload: {
-      amount: number;
-      payment_mode: PaymentMode;
-      note: string | null;
-      livrer_mutuelle_demande_id: string | null;
-    }) => doDeliver({ data: { id, ...payload } }),
-    onSuccess: () => {
-      toast.success("Livraison confirmée");
-      setSelectedNext("");
-      setLivraisonOpen(false);
-      qc.invalidateQueries({ queryKey: ["commande", id] });
-      qc.invalidateQueries({ queryKey: ["commandes-list"] });
-      qc.invalidateQueries({ queryKey: ["commande-mutuelle", id] });
-      qc.invalidateQueries({ queryKey: ["mutuelle"] });
-      qc.invalidateQueries({ queryKey: ["mutuelles-list"] });
-      qc.invalidateQueries({ queryKey: ["mutuelles-client"] });
-      qc.invalidateQueries({ queryKey: ["commande-versements", id] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
-  const qualityMut = useMutation({
-    mutationFn: (payload: QualityCheckPayload) =>
-      doQuality({ data: { id, checks: payload } }),
-    onSuccess: (res: any) => {
-      const declared = res?.reclamation_detail != null;
-      toast.success(declared ? "Réclamation déclarée" : "Verre reçu — contrôle OK");
-      setSelectedNext("");
-      setQualityOpen(false);
-      qc.invalidateQueries({ queryKey: ["commande", id] });
-      qc.invalidateQueries({ queryKey: ["commandes-list"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
 
   const [restoreConfirmOpen, setRestoreConfirmOpen] = useState(false);
   const restoreMut = useMutation({
@@ -322,22 +200,6 @@ function CommandeDetailPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const reclamationDetail = cmd?.reclamation_detail ?? null;
-  const reclamationActive = reclamationDetail && !(cmd as any)?.reclamation_resolved_at;
-  const reclamationOD =
-    reclamationActive && (reclamationDetail?.od === "manquant" || reclamationDetail?.od === "errone");
-  const reclamationOG =
-    reclamationActive && (reclamationDetail?.og === "manquant" || reclamationDetail?.og === "errone");
-  const hasActiveReclamation = reclamationOD || reclamationOG;
-  const eyesToCheck: "od" | "og" | "both" = hasActiveReclamation
-    ? reclamationOD && reclamationOG
-      ? "both"
-      : reclamationOD
-      ? "od"
-      : "og"
-    : cmd?.casse_eye && cmd.casse_eye !== "both"
-    ? (cmd.casse_eye as "od" | "og")
-    : ((cmd?.eyes_ordered as "od" | "og" | "both" | null) ?? "both");
 
 
   const guardRole =
@@ -588,16 +450,6 @@ function CommandeDetailPage() {
                                 ? "Renvoyer sur WhatsApp"
                                 : "Recommander le verre cassé"}
                             </Button>
-                            {!cmd.casse_sent_at && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                disabled={markCasseSentMut.isPending}
-                                onClick={() => markCasseSentMut.mutate()}
-                              >
-                                Marquer comme envoyée
-                              </Button>
-                            )}
                           </>
                         )}
                         {cmd.casse_sent_at &&
@@ -1101,12 +953,9 @@ function CommandeDetailPage() {
                       )}
                     </div>
                   </div>
-                  <Select value="" disabled>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Changement de statut désactivé" />
-                    </SelectTrigger>
-                    <SelectContent />
-                  </Select>
+                  <p className="text-sm text-muted-foreground italic">
+                    Changement de statut désactivé
+                  </p>
                   {(role === "admin" || role === "agent_vente") && (
                     <Button
                       className="w-full"
@@ -1120,60 +969,13 @@ function CommandeDetailPage() {
                   )}
                 </CardContent>
               </Card>
-            ) : nextOptions.length > 0 &&
-              !(
-                cmd?.status === "casse_montage" &&
-                (role === "admin" || role === "agent_vente")
-              ) ? (
+            ) : (
               <Card>
                 <CardContent className="space-y-3 p-4 sm:p-6">
                   <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                    Changer le statut
+                    Actions
                   </h3>
-                  <Select
-                    value={selectedNext}
-                    onValueChange={(v) => setSelectedNext(v as CommandeStatus)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Nouveau statut…" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {nextOptions.map((s) => {
-                        const disabled = s === "en_montage" && blockedEnMontage;
-                        return (
-                          <SelectItem key={s} value={s} disabled={disabled}>
-                            {STATUS_LABELS[s]}
-                            {disabled ? " (monture client requise)" : ""}
-                          </SelectItem>
-                        );
-                      })}
-                    </SelectContent>
-
-                  </Select>
-                  <Button
-                    className="w-full"
-                    variant={selectedNext === "casse_montage" ? "destructive" : "default"}
-                    disabled={!selectedNext}
-                    onClick={() => {
-                      if (selectedNext === "casse_montage") {
-                        setCasseOpen(true);
-                      } else if (selectedNext === "livree") {
-                        setLivraisonOpen(true);
-                      } else if (selectedNext === "verre_recu") {
-                        setQualityOpen(true);
-                      } else {
-                        setConfirmOpen(true);
-                      }
-                    }}
-                  >
-                    {selectedNext === "casse_montage" ? "Signaler la casse" : "Appliquer"}
-                  </Button>
-                </CardContent>
-              </Card>
-            ) : (
-              <Card>
-                <CardContent className="p-6 text-sm text-muted-foreground">
-                  Aucune action disponible sur ce statut pour votre rôle.
+                  <CommandeQuickActions commande={cmd} />
                 </CardContent>
               </Card>
             )}
@@ -1181,38 +983,6 @@ function CommandeDetailPage() {
         </div>
       )}
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Confirmer le changement</AlertDialogTitle>
-            <AlertDialogDescription>
-              Passer cette commande au statut «{" "}
-              {selectedNext ? STATUS_LABELS[selectedNext as CommandeStatus] : ""} » ?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(e) => {
-                e.preventDefault();
-                changeMut.mutate(undefined);
-              }}
-              disabled={changeMut.isPending}
-            >
-              Confirmer
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <CasseDialog
-        open={casseOpen}
-        onOpenChange={setCasseOpen}
-        numeroCommande={cmd?.numero_commande}
-        eyesOrdered={(cmd?.eyes_ordered as "od" | "og" | "both" | null | undefined) ?? null}
-        isPending={changeMut.isPending}
-        onConfirm={(payload) => changeMut.mutate(payload)}
-      />
 
       <AlertDialog open={restoreConfirmOpen} onOpenChange={setRestoreConfirmOpen}>
         <AlertDialogContent>
@@ -1244,50 +1014,6 @@ function CommandeDetailPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <LivraisonDialog
-        commandeId={livraisonOpen ? id : null}
-        open={livraisonOpen}
-        onOpenChange={(o) => {
-          setLivraisonOpen(o);
-          if (!o) setSelectedNext("");
-        }}
-        isPending={deliverMut.isPending}
-        onConfirm={(payload) => deliverMut.mutate(payload)}
-      />
-      <QualityCheckDialog
-        open={qualityOpen}
-        onOpenChange={(o) => {
-          setQualityOpen(o);
-          if (!o) setSelectedNext("");
-        }}
-        numeroCommande={cmd?.numero_commande}
-        eyesToCheck={eyesToCheck}
-        isPending={qualityMut.isPending}
-        onConfirm={(payload) => qualityMut.mutate(payload)}
-        od={
-          cmd
-            ? {
-                sphere: (cmd as any).od_sphere ?? null,
-                cylinder: (cmd as any).od_cylinder ?? null,
-                axe: (cmd as any).od_axe ?? null,
-                addition: (cmd as any).od_addition ?? null,
-              }
-            : null
-        }
-        og={
-          cmd
-            ? {
-                sphere: (cmd as any).og_sphere ?? null,
-                cylinder: (cmd as any).og_cylinder ?? null,
-                axe: (cmd as any).og_axe ?? null,
-                addition: (cmd as any).og_addition ?? null,
-              }
-            : null
-        }
-        showAddition={(cmd as any)?.type !== "lentilles"}
-        isProgressif={(cmd as any)?.type === "progressif"}
-        progressive={(cmd as any)?.progressive ?? null}
-      />
       <CommanderFournisseurDialog
         commandeId={commanderFournisseurOpen ? id : null}
         open={commanderFournisseurOpen}

@@ -1,10 +1,11 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Printer, X } from "lucide-react";
-import { useEntreprise } from "@/hooks/useEntreprise";
 import { useLogoUrl } from "@/hooks/useLogoUrl";
 import { TYPE_LABELS } from "@/lib/commande-labels";
 import { ClientQRCode } from "@/components/ClientQRCode";
+import { useResolvedEntreprise } from "@/hooks/useEntrepriseProfils";
+import { ProfilSocieteSelector } from "@/components/ProfilSocieteSelector";
 
 type Props = {
   open: boolean;
@@ -72,7 +73,7 @@ export function ReceiptDialog({
   onAfterAction,
   deleted = false,
 }: Props) {
-  const { entreprise } = useEntreprise();
+  const { active: entreprise, selectedId, setSelectedId } = useResolvedEntreprise();
   const { data: logoUrl } = useLogoUrl(entreprise?.logo_url);
   const dash = "-".repeat(WIDTH);
   const solded = reste <= 0.005;
@@ -195,6 +196,14 @@ export function ReceiptDialog({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
+
+        <div data-no-print="true" className="print:hidden">
+          <ProfilSocieteSelector
+            selectedId={selectedId}
+            onChange={setSelectedId}
+            label="Profil société pour ce reçu"
+          />
+        </div>
 
         <div
           id="receipt"

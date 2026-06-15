@@ -347,6 +347,12 @@ function ClientDetailPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const hash = window.location.hash.replace("#", "");
+    if (hash === "nouvelle-correction") {
+      setAddPrescriptionOpen(true);
+      // nettoie le hash pour éviter une ré-ouverture au prochain rendu
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      return;
+    }
     if (!hash.startsWith("prescription-") || list.length === 0) return;
     const presId = hash.slice("prescription-".length);
     const idx = list.findIndex((p) => p.id === presId);
@@ -361,6 +367,7 @@ function ClientDetailPage() {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list.length]);
+
   const commandesList = (commandes as Commande[] | undefined) ?? [];
   const debt = debtData as ClientDebtDetail | undefined;
   const dette = debt?.dette ?? 0;
@@ -1421,7 +1428,12 @@ function PrescriptionFormDialog({
   const [note, setNote] = useState<string>(initial?.note ?? "");
 
   const num = (k: keyof typeof vals, v: string) =>
-    setVals((s) => ({ ...s, [k]: v === "" ? 0 : Number(v) }));
+    setVals((s) => {
+      const n = v === "" ? 0 : Number(v);
+      const clamped =
+        (k === "od_addition" || k === "og_addition") && n < 0 ? 0 : n;
+      return { ...s, [k]: clamped };
+    });
 
   return (
     <DialogContent className="max-w-2xl">
@@ -1484,6 +1496,7 @@ function PrescriptionFormDialog({
               {(["sphere", "cylinder", "axe", "addition"] as const).map((f) => {
                 const key = `${eye}_${f}` as keyof typeof vals;
                 const isAxe = f === "axe";
+                const isAdd = f === "addition";
                 const axeValue = vals[key];
                 const axeInvalid =
                   isAxe && (axeValue < 0 || axeValue > 180 || !Number.isInteger(axeValue));
@@ -1493,7 +1506,7 @@ function PrescriptionFormDialog({
                     <Input
                       type="number"
                       step={isAxe ? "1" : "0.25"}
-                      min={isAxe ? 0 : undefined}
+                      min={isAxe || isAdd ? 0 : undefined}
                       max={isAxe ? 180 : undefined}
                       value={vals[key]}
                       onChange={(e) => num(key, e.target.value)}

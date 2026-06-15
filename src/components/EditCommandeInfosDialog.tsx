@@ -383,7 +383,7 @@ export function EditCommandeInfosDialog({
                       )}
                       {!isLentilles && showAddition && (
                         <Field label="Addition">
-                          <NumInput value={odAddition} onChange={setOdAddition} />
+                          <NumInput value={odAddition} onChange={setOdAddition} min={0} />
                         </Field>
                       )}
                     </div>
@@ -417,7 +417,7 @@ export function EditCommandeInfosDialog({
                       )}
                       {!isLentilles && showAddition && (
                         <Field label="Addition">
-                          <NumInput value={ogAddition} onChange={setOgAddition} />
+                          <NumInput value={ogAddition} onChange={setOgAddition} min={0} />
                         </Field>
                       )}
                     </div>

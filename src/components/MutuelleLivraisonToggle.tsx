@@ -85,8 +85,8 @@ export function MutuelleLivraisonToggle({
         }}
         className={
           livree
-            ? "border-blue-600/40 text-blue-700 hover:bg-blue-600/10"
-            : "border-border"
+            ? "border-red-600/40 text-red-700 hover:bg-red-600/10"
+            : "border-green-600/40 text-green-700 hover:bg-green-600/10"
         }
       >
         {livree ? (
@@ -94,7 +94,7 @@ export function MutuelleLivraisonToggle({
         ) : (
           <Package className="mr-1.5 h-3.5 w-3.5" />
         )}
-        {livree ? "Marquer non livrée" : "Marquer livrée"}
+        {livree ? "Non Livrée" : "Livrée"}
       </Button>
 
       <AlertDialog open={open} onOpenChange={setOpen}>

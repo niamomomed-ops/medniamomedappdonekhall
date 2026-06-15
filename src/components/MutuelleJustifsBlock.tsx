@@ -160,7 +160,7 @@ export function MutuelleJustifsLightboxButton({
         }}
         className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs font-medium hover:bg-muted"
       >
-        👁 Voir justificatifs ({count})
+        👁 Justificatifs ({count})
       </button>
       {open && items.length > 0 && (
         <AnnexesLightbox

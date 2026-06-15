@@ -2,6 +2,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Printer, X } from "lucide-react";
 import { useLogoUrl } from "@/hooks/useLogoUrl";
+import { useEntrepriseProfils, profilToEntreprise } from "@/hooks/useEntrepriseProfils";
+import { ProfilSocieteSelector } from "@/components/ProfilSocieteSelector";
+import { useEffect, useState } from "react";
 
 export type MutuelleAdminPrintCommande = {
   numero_commande: string | null;
@@ -54,7 +57,7 @@ const statutLabel = (s: string) =>
 export function MutuelleAdminPrintDialog({
   open,
   onOpenChange,
-  entreprise,
+  entreprise: entrepriseProp,
   numeroDemande,
   beneficiaireNom,
   beneficiaireAge,
@@ -67,6 +70,14 @@ export function MutuelleAdminPrintDialog({
   commandes,
   total,
 }: Props) {
+  const { data: profils = [] } = useEntrepriseProfils();
+  const defaultProfil = profils.find((p) => p.is_default) ?? profils[0] ?? null;
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!selectedId && defaultProfil) setSelectedId(defaultProfil.id);
+  }, [defaultProfil, selectedId]);
+  const selected = profils.find((p) => p.id === selectedId) ?? defaultProfil;
+  const entreprise = selected ? profilToEntreprise(selected) : entrepriseProp;
   const couleur = entreprise?.couleur_principale || "#6366F1";
   const { data: logoUrl } = useLogoUrl(entreprise?.logo_url);
 
@@ -113,6 +124,14 @@ export function MutuelleAdminPrintDialog({
         <DialogHeader>
           <DialogTitle>Demande de remboursement mutuelle</DialogTitle>
         </DialogHeader>
+
+        <div className="print:hidden">
+          <ProfilSocieteSelector
+            selectedId={selectedId}
+            onChange={setSelectedId}
+            label="Profil société pour cette impression"
+          />
+        </div>
 
         <div
           id="mutuelle-admin-print"

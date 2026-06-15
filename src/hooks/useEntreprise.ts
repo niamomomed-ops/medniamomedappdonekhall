@@ -26,6 +26,11 @@ export type Entreprise = {
   logo_url: string | null;
   horaires: EntrepriseHoraires | null;
   couleur_principale: string | null;
+  ice: string | null;
+  rc: string | null;
+  if_fiscal: string | null;
+  ip: string | null;
+  cnss: string | null;
   updated_by: string | null;
   updated_at: string | null;
 };

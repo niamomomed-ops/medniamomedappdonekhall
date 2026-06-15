@@ -10,6 +10,8 @@ import { DashboardShell } from "@/components/DashboardShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Pagination } from "@/components/ui/AppPagination";
+import { usePagination } from "@/hooks/usePagination";
 import { useAuth, type AppRole } from "@/lib/auth";
 import { listClients } from "@/lib/clients.functions";
 import { listCommandesForClient } from "@/lib/prescriptions.functions";
@@ -92,13 +94,17 @@ function MutuelleNewPage() {
   const allClients = (clientsQ.data as Client[] | undefined) ?? [];
   const filteredClients = useMemo(() => {
     const term = query.trim().toLowerCase();
-    if (!term) return allClients.slice(0, 25);
-    return allClients
-      .filter((c) =>
-        [c.nom_complet, c.telephone ?? ""].join(" ").toLowerCase().includes(term),
-      )
-      .slice(0, 25);
+    if (!term) return allClients;
+    return allClients.filter((c) =>
+      [c.nom_complet, c.telephone ?? ""].join(" ").toLowerCase().includes(term),
+    );
   }, [allClients, query]);
+
+  const CLIENT_PAGE_SIZE = 10;
+  const { page, setPage, visible } = usePagination(filteredClients, [query], {
+    pageSize: CLIENT_PAGE_SIZE,
+    syncUrl: false,
+  });
 
   // Pré-sélection client depuis ?client_id=
   useEffect(() => {
@@ -134,6 +140,16 @@ function MutuelleNewPage() {
     enabled: !!client && cmds.length > 0,
   });
   const cmdRows = (cmdDetailsQ.data as CommandeRow[] | undefined) ?? [];
+
+  const CMD_PAGE_SIZE = 10;
+  const {
+    page: cmdPage,
+    setPage: setCmdPage,
+    visible: visibleCmds,
+  } = usePagination(cmdRows, [client?.id], {
+    pageSize: CMD_PAGE_SIZE,
+    syncUrl: false,
+  });
 
   // Chips "Déjà remboursé" : demandes mutuelles existantes par commande
   const existingDemandesQ = useQuery({
@@ -234,12 +250,19 @@ function MutuelleNewPage() {
               className="h-9"
             />
           </div>
+          <Pagination
+            currentPage={page}
+            totalItems={filteredClients.length}
+            pageSize={CLIENT_PAGE_SIZE}
+            onPageChange={setPage}
+            className="mt-0 mb-3"
+          />
           <div className="divide-y divide-border">
             {clientsQ.isLoading && <p className="py-6 text-center text-sm text-muted-foreground">Chargement…</p>}
             {!clientsQ.isLoading && filteredClients.length === 0 && (
               <p className="py-6 text-center text-sm text-muted-foreground">Aucun client.</p>
             )}
-            {filteredClients.map((c) => (
+            {visible.map((c) => (
               <button
                 key={c.id}
                 type="button"
@@ -260,6 +283,12 @@ function MutuelleNewPage() {
               </button>
             ))}
           </div>
+          <Pagination
+            currentPage={page}
+            totalItems={filteredClients.length}
+            pageSize={CLIENT_PAGE_SIZE}
+            onPageChange={setPage}
+          />
         </div>
       )}
 
@@ -288,94 +317,115 @@ function MutuelleNewPage() {
               </p>
             )}
             {cmdRows.length > 0 && (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
-                    <tr>
-                      <th className="w-10 px-3 py-2"></th>
-                      <th className="px-3 py-2 text-left">N° Commande</th>
-                      <th className="px-3 py-2 text-left">Déjà remboursé ?</th>
-                      <th className="px-3 py-2 text-left">Type de vision</th>
-                      <th className="px-3 py-2 text-right">Montant</th>
-                      <th className="px-3 py-2 text-right">Date</th>
-                      <th className="px-3 py-2 text-right">Source</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {cmdRows.map((c) => {
-                      const checked = selected.has(c.id);
-                      const isExterne = c.prescriptions?.type === "externe";
-                      const existing = existingMap[c.id] ?? [];
-                      const toggle = (v: boolean) => {
-                        setSelected((prev) => {
-                          const next = new Set(prev);
-                          if (v) next.add(c.id);
-                          else next.delete(c.id);
-                          return next;
-                        });
-                      };
-                      return (
-                        <tr
-                          key={c.id}
-                          className="cursor-pointer hover:bg-muted/30"
-                          onClick={() => toggle(!checked)}
-                        >
-                          <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
-                            <Checkbox checked={checked} onCheckedChange={(v) => toggle(!!v)} />
-                          </td>
-                          <td className="px-3 py-2.5 font-medium">{c.numero_commande ?? "—"}</td>
-                          <td className="px-3 py-2.5">
-                            {existing.length > 0 ? (
-                              <div className="flex flex-wrap gap-1">
-                                {existing.map((d) => (
-                                  <a
-                                    key={d.id}
-                                    href={`/dashboard/mutuelles/${d.id}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    onClick={(e) => e.stopPropagation()}
-                                    className="inline-flex items-center rounded-full border border-red-300 bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-700 hover:bg-red-200"
-                                  >
-                                    ⚠ Déjà remboursé — {d.numero_demande}
-                                  </a>
-                                ))}
-                              </div>
-                            ) : null}
-                          </td>
-                          <td className="px-3 py-2.5 text-muted-foreground">
-                            {TYPE_LABELS[c.type] ?? c.type}
-                          </td>
-                          <td className="px-3 py-2.5 text-right tabular-nums">
-                            {fmt(Number(c.montant ?? 0))}
-                          </td>
-                          <td className="px-3 py-2.5 text-right text-xs text-muted-foreground">
-                            {new Date(c.created_at).toLocaleDateString("fr-FR")}
-                          </td>
-                          <td
-                            className={`px-3 py-2.5 text-right text-xs font-semibold ${
-                              isExterne ? "text-red-600" : "text-emerald-600"
-                            }`}
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+                      <tr>
+                        <th className="w-10 px-3 py-2"></th>
+                        <th className="px-3 py-2 text-left">N° Commande</th>
+                        <th className="px-3 py-2 text-left">Déjà remboursé ?</th>
+                        <th className="px-3 py-2 text-left">Type de vision</th>
+                        <th className="px-3 py-2 text-right">Montant</th>
+                        <th className="px-3 py-2 text-right">Date</th>
+                        <th className="px-3 py-2 text-right">Source</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {visibleCmds.map((c) => {
+                        const checked = selected.has(c.id);
+                        const isExterne = c.prescriptions?.type === "externe";
+                        const existing = existingMap[c.id] ?? [];
+                        const toggle = (v: boolean) => {
+                          setSelected((prev) => {
+                            const next = new Set(prev);
+                            if (v) next.add(c.id);
+                            else next.delete(c.id);
+                            return next;
+                          });
+                        };
+                        return (
+                          <tr
+                            key={c.id}
+                            className="cursor-pointer hover:bg-muted/30"
+                            onClick={() => toggle(!checked)}
                           >
-                            {isExterne ? "Externe" : "Interne"}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                            <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
+                              <Checkbox checked={checked} onCheckedChange={(v) => toggle(!!v)} />
+                            </td>
+                            <td className="px-3 py-2.5 font-medium">{c.numero_commande ?? "—"}</td>
+                            <td className="px-3 py-2.5">
+                              {existing.length > 0 ? (
+                                <div className="flex flex-wrap gap-1">
+                                  {existing.map((d) => (
+                                    <a
+                                      key={d.id}
+                                      href={`/dashboard/mutuelles/${d.id}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="inline-flex items-center rounded-full border border-red-300 bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-700 hover:bg-red-200"
+                                    >
+                                      ⚠ Déjà remboursé — {d.numero_demande}
+                                    </a>
+                                  ))}
+                                </div>
+                              ) : null}
+                            </td>
+                            <td className="px-3 py-2.5 text-muted-foreground">
+                              {TYPE_LABELS[c.type] ?? c.type}
+                            </td>
+                            <td className="px-3 py-2.5 text-right tabular-nums">
+                              {fmt(Number(c.montant ?? 0))}
+                            </td>
+                            <td className="px-3 py-2.5 text-right text-xs text-muted-foreground">
+                              {new Date(c.created_at).toLocaleDateString("fr-FR")}
+                            </td>
+                            <td
+                              className={`px-3 py-2.5 text-right text-xs font-semibold ${
+                                isExterne ? "text-red-600" : "text-emerald-600"
+                              }`}
+                            >
+                              {isExterne ? "Externe" : "Interne"}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <Pagination
+                  currentPage={cmdPage}
+                  totalItems={cmdRows.length}
+                  pageSize={CMD_PAGE_SIZE}
+                  onPageChange={setCmdPage}
+                  className="mt-2 mb-1"
+                />
+              </>
             )}
           </div>
-          <div className="flex justify-between">
+          <div className="flex flex-wrap justify-between gap-2">
             <Button variant="outline" onClick={() => setStep(1)}>
               <ArrowLeft className="mr-2 h-4 w-4" /> Changer de client
             </Button>
-            <Button disabled={selected.size === 0} onClick={() => setStep(3)}>
-              Continuer ({selected.size}) <ArrowRight className="ml-2 h-4 w-4" />
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setSelected(new Set());
+                  setStep(3);
+                }}
+              >
+                Continuer sans commande <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+              <Button disabled={selected.size === 0} onClick={() => setStep(3)}>
+                Continuer ({selected.size}) <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </div>
           </div>
         </div>
       )}
+
 
       {step === 3 && client && (
         <div className="space-y-4">

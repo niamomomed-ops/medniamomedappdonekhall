@@ -44,7 +44,14 @@ export type DemandeMutuelleRow = {
       created_at: string;
     } | null;
   }>;
+  factures?: Array<{
+    id: string;
+    numero_facture: string | null;
+    profil_id: string | null;
+    entreprise_profils?: { nom: string | null } | null;
+  }>;
 };
+
 
 const ALLOWED_READ = ["admin", "agent_vente", "agent_montage"] as const;
 const ALLOWED_WRITE = ["admin", "agent_vente"] as const;
@@ -90,7 +97,7 @@ export const listDemandesMutuelles = createServerFn({ method: "GET" })
     const q = sb
       .from("demandes_mutuelles")
       .select(
-        "id, numero_demande, client_id, organisme, source_correction, statut, created_by, created_at, remplie_at, remplie_by, livree, livree_at, beneficiaire_nom, beneficiaire_date_naissance, beneficiaire_organisme, prix_monture, prix_verre, total_remboursement, clients(nom_complet, mutuelle, mutuelle_autre, date_naissance), demande_mutuelle_commandes(commande_id, source_correction, commandes(id, numero_commande, type, montant, monture_source, created_at))",
+        "id, numero_demande, client_id, organisme, source_correction, statut, created_by, created_at, remplie_at, remplie_by, livree, livree_at, beneficiaire_nom, beneficiaire_date_naissance, beneficiaire_organisme, prix_monture, prix_verre, total_remboursement, clients(nom_complet, mutuelle, mutuelle_autre, date_naissance), demande_mutuelle_commandes(commande_id, source_correction, commandes(id, numero_commande, type, montant, monture_source, created_at)), factures(id, numero_facture, profil_id, entreprise_profils(nom))",
       )
       .order("created_at", { ascending: false });
     // Le filtrage par rôle est géré par les RLS policies — même query pour admin et agent de vente.
@@ -98,6 +105,7 @@ export const listDemandesMutuelles = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     return (data ?? []) as DemandeMutuelleRow[];
   });
+
 
 /** Compteur léger pour le badge nav Mutuelles (selon rôle). */
 export const getMutuellesBadgeCount = createServerFn({ method: "GET" })
@@ -218,7 +226,7 @@ export const createDemandeMutuelle = createServerFn({ method: "POST" })
     z
       .object({
         client_id: z.string().uuid(),
-        commande_ids: z.array(z.string().uuid()).min(1).max(50),
+        commande_ids: z.array(z.string().uuid()).max(50),
         beneficiaire: z
           .object({
             nom: z.string().trim().min(1).max(150),
@@ -234,6 +242,7 @@ export const createDemandeMutuelle = createServerFn({ method: "POST" })
     const sb = context.supabase as any;
     await assertAccess(sb, context.userId, ALLOWED_WRITE, "Forbidden: agent_vente/admin requis");
 
+
     // Client + organisme
     const { data: client, error: errClient } = await sb
       .from("clients")
@@ -245,28 +254,34 @@ export const createDemandeMutuelle = createServerFn({ method: "POST" })
     const organisme = clientOrganisme(client);
 
     // Commandes + leur prescription pour déduire interne/externe
-    const { data: cmds, error: errCmd } = await sb
-      .from("commandes")
-      .select("id, client_id, prescription_id, prescriptions(type)")
-      .in("id", data.commande_ids);
-    if (errCmd) throw new Error(errCmd.message);
-    if (!cmds || cmds.length !== data.commande_ids.length) {
-      throw new Error("Une ou plusieurs commandes introuvables");
-    }
-    for (const c of cmds) {
-      if (c.client_id !== data.client_id) {
-        throw new Error("Toutes les commandes doivent appartenir au client sélectionné");
+    let perCmd: Array<{ commande_id: string; source_correction: "interne" | "externe" }> = [];
+    if (data.commande_ids.length > 0) {
+      const { data: cmds, error: errCmd } = await sb
+        .from("commandes")
+        .select("id, client_id, prescription_id, prescriptions(type)")
+        .in("id", data.commande_ids);
+      if (errCmd) throw new Error(errCmd.message);
+      if (!cmds || cmds.length !== data.commande_ids.length) {
+        throw new Error("Une ou plusieurs commandes introuvables");
       }
+      for (const c of cmds) {
+        if (c.client_id !== data.client_id) {
+          throw new Error("Toutes les commandes doivent appartenir au client sélectionné");
+        }
+      }
+      perCmd = cmds.map((c: any) => ({
+        commande_id: c.id as string,
+        source_correction:
+          (c.prescriptions?.type === "externe" ? "externe" : "interne") as "interne" | "externe",
+      }));
     }
-
-    const perCmd = cmds.map((c: any) => ({
-      commande_id: c.id as string,
-      source_correction:
-        (c.prescriptions?.type === "externe" ? "externe" : "interne") as "interne" | "externe",
-    }));
-    const sources = new Set(perCmd.map((c: { source_correction: string }) => c.source_correction));
+    const sources = new Set(perCmd.map((c) => c.source_correction));
     const source_correction: MutuelleSource =
-      sources.size === 2 ? "mixte" : (perCmd[0].source_correction as MutuelleSource);
+      sources.size === 2
+        ? "mixte"
+        : perCmd.length === 0
+          ? "interne"
+          : (perCmd[0].source_correction as MutuelleSource);
 
     const insertPayload: Record<string, any> = {
       client_id: data.client_id,
@@ -288,13 +303,16 @@ export const createDemandeMutuelle = createServerFn({ method: "POST" })
     if (errIns) throw new Error(errIns.message);
 
 
-    const links = perCmd.map((c: { commande_id: string; source_correction: string }) => ({
-      demande_id: created.id,
-      commande_id: c.commande_id,
-      source_correction: c.source_correction,
-    }));
-    const { error: errLinks } = await sb.from("demande_mutuelle_commandes").insert(links);
-    if (errLinks) throw new Error(errLinks.message);
+    if (perCmd.length > 0) {
+      const links = perCmd.map((c) => ({
+        demande_id: created.id,
+        commande_id: c.commande_id,
+        source_correction: c.source_correction,
+      }));
+      const { error: errLinks } = await sb.from("demande_mutuelle_commandes").insert(links);
+      if (errLinks) throw new Error(errLinks.message);
+    }
+
 
     // Historique : création (best-effort).
     try {

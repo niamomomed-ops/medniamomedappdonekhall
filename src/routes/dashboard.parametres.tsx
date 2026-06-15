@@ -47,6 +47,7 @@ import {
   type BackupSettings,
 } from "@/lib/backup.functions";
 import { EntrepriseProfileCard } from "@/components/EntrepriseProfileCard";
+import { ProfilSocietesManager } from "@/components/ProfilSocietesManager";
 
 export const Route = createFileRoute("/dashboard/parametres")({
   component: ParametresPage,
@@ -210,6 +211,7 @@ function ParametresPage() {
           <ImportCard />
           <ResetCard />
           <EntrepriseProfileCard />
+          <ProfilSocietesManager />
         </div>
       </DashboardShell>
     </RoleGuard>

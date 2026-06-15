@@ -40,6 +40,11 @@ type FormState = {
   code_postal: string;
   logo_url: string;
   horaires: EntrepriseHoraires;
+  ice: string;
+  rc: string;
+  if_fiscal: string;
+  ip: string;
+  cnss: string;
 };
 
 function toForm(e: Entreprise | null): FormState {
@@ -56,7 +61,28 @@ function toForm(e: Entreprise | null): FormState {
     code_postal: e?.code_postal ?? "",
     logo_url: e?.logo_url ?? "",
     horaires: (e?.horaires as EntrepriseHoraires) ?? DEFAULT_HORAIRES,
+    ice: e?.ice ?? "",
+    rc: e?.rc ?? "",
+    if_fiscal: e?.if_fiscal ?? "",
+    ip: e?.ip ?? "",
+    cnss: e?.cnss ?? "",
   };
+}
+
+function validateFiscal(f: FormState): string | null {
+  const maxDigits = (s: string, max: number, label: string) => {
+    if (!s) return null;
+    if (!/^\d+$/.test(s)) return `${label} doit contenir uniquement des chiffres`;
+    if (s.length > max) return `${label} ne doit pas dépasser ${max} chiffres`;
+    return null;
+  };
+  return (
+    maxDigits(f.ice, 14, "ICE") ||
+    (f.rc && !/^[A-Za-z0-9]{1,20}$/.test(f.rc) ? "RC : 20 caractères max (lettres/chiffres)" : null) ||
+    maxDigits(f.if_fiscal, 12, "IF") ||
+    maxDigits(f.ip, 12, "IP") ||
+    maxDigits(f.cnss, 10, "CNSS")
+  );
 }
 
 export function EntrepriseProfileCard() {
@@ -130,6 +156,11 @@ export function EntrepriseProfileCard() {
       toast.error("Le nom de l'entreprise est requis");
       return;
     }
+    const fiscalErr = validateFiscal(form);
+    if (fiscalErr) {
+      toast.error(fiscalErr);
+      return;
+    }
     setSaving(true);
     try {
       const payload: Record<string, unknown> = {
@@ -144,6 +175,11 @@ export function EntrepriseProfileCard() {
         ville: form.ville.trim() || null,
         code_postal: form.code_postal.trim() || null,
         logo_url: form.logo_url.trim() || null,
+        ice: form.ice.trim() || null,
+        rc: form.rc.trim() || null,
+        if_fiscal: form.if_fiscal.trim() || null,
+        ip: form.ip.trim() || null,
+        cnss: form.cnss.trim() || null,
         updated_by: user?.id ?? null,
         updated_at: new Date().toISOString(),
       };
@@ -295,7 +331,42 @@ export function EntrepriseProfileCard() {
               </div>
             </section>
 
-            {/* Bloc 5 — Horaires */}
+            {/* Bloc 5 — Informations fiscales */}
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold">Informations fiscales</h3>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field
+                  label="ICE (max 14 chiffres)"
+                  value={form.ice}
+                  onChange={(v) => update("ice", v.replace(/\D/g, "").slice(0, 14))}
+                />
+                <Field
+                  label="RC (max 20 caractères)"
+                  value={form.rc}
+                  onChange={(v) => update("rc", v.slice(0, 20))}
+                />
+                <Field
+                  label="IF (max 12 chiffres)"
+                  value={form.if_fiscal}
+                  onChange={(v) => update("if_fiscal", v.replace(/\D/g, "").slice(0, 12))}
+                />
+                <Field
+                  label="IP (max 12 chiffres)"
+                  value={form.ip}
+                  onChange={(v) => update("ip", v.replace(/\D/g, "").slice(0, 12))}
+                />
+                <Field
+                  label="CNSS (max 10 chiffres)"
+                  value={form.cnss}
+                  onChange={(v) => update("cnss", v.replace(/\D/g, "").slice(0, 10))}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Ces identifiants sont imprimés en bordure de chaque facture.
+              </p>
+            </section>
+
+            {/* Bloc 6 — Horaires */}
             <section className="space-y-3">
               <h3 className="text-sm font-semibold">Horaires d'ouverture</h3>
               <div className="overflow-hidden rounded-md border">

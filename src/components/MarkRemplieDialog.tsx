@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -26,17 +26,34 @@ export function MarkRemplieDialog({
   onOpenChange,
   demandeId,
   onDone,
+  lockedPrixMonture,
+  lockedPrixVerre,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   demandeId: string;
   onDone?: () => void;
+  /** Prix issus de la facture — verrouillent les champs du popup. */
+  lockedPrixMonture?: number;
+  lockedPrixVerre?: number;
 }) {
   const [files, setFiles] = useState<File[]>([]);
-  const [prixMonture, setPrixMonture] = useState<string>("");
-  const [prixVerre, setPrixVerre] = useState<string>("");
+  const [prixMonture, setPrixMonture] = useState<string>(
+    lockedPrixMonture != null ? String(lockedPrixMonture) : "",
+  );
+  const [prixVerre, setPrixVerre] = useState<string>(
+    lockedPrixVerre != null ? String(lockedPrixVerre) : "",
+  );
   const doMark = useServerFn(markDemandeRemplie);
   const doUpload = useServerFn(uploadMutuelleJustificatifs);
+  const locked = lockedPrixMonture != null && lockedPrixVerre != null;
+
+  useEffect(() => {
+    if (locked) {
+      setPrixMonture(String(lockedPrixMonture));
+      setPrixVerre(String(lockedPrixVerre));
+    }
+  }, [locked, lockedPrixMonture, lockedPrixVerre, open]);
 
   const nMonture = Number(prixMonture);
   const nVerre = Number(prixVerre);
@@ -77,8 +94,10 @@ export function MarkRemplieDialog({
         if (!mut.isPending) {
           if (!o) {
             setFiles([]);
-            setPrixMonture("");
-            setPrixVerre("");
+            if (!locked) {
+              setPrixMonture("");
+              setPrixVerre("");
+            }
           }
           onOpenChange(o);
         }
@@ -88,7 +107,9 @@ export function MarkRemplieDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Marquer comme remplie</AlertDialogTitle>
           <AlertDialogDescription>
-            Saisissez les informations de remboursement avant de confirmer.
+            {locked
+              ? "Les prix sont issus de la facture enregistrée et ne sont pas modifiables ici."
+              : "Saisissez les informations de remboursement avant de confirmer."}
           </AlertDialogDescription>
         </AlertDialogHeader>
 
@@ -106,6 +127,9 @@ export function MarkRemplieDialog({
                 value={prixMonture}
                 onChange={(e) => setPrixMonture(e.target.value)}
                 placeholder="0.00"
+                disabled={locked}
+                readOnly={locked}
+                className={locked ? "bg-muted/60" : undefined}
               />
             </div>
             <div className="space-y-1">
@@ -119,6 +143,9 @@ export function MarkRemplieDialog({
                 value={prixVerre}
                 onChange={(e) => setPrixVerre(e.target.value)}
                 placeholder="0.00"
+                disabled={locked}
+                readOnly={locked}
+                className={locked ? "bg-muted/60" : undefined}
               />
             </div>
           </div>

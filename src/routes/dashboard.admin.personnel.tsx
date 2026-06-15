@@ -9,6 +9,7 @@ import { DashboardShell } from "@/components/DashboardShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -55,7 +56,18 @@ type Personnel = {
   email: string;
   role: AppRole;
   status: "active" | "suspended";
+  telephone: string | null;
+  whatsapp: string | null;
   created_at: string;
+};
+
+type FormValues = {
+  name: string;
+  email: string;
+  password: string;
+  role: AppRole;
+  telephone: string;
+  whatsapp: string;
 };
 
 function PersonnelPage() {
@@ -73,12 +85,17 @@ function PersonnelPage() {
   const refresh = () => qc.invalidateQueries({ queryKey: ["personnel"] });
 
   const createMut = useMutation({
-    mutationFn: (input: {
-      name: string;
-      email: string;
-      password: string;
-      role: AppRole;
-    }) => doCreate({ data: input }),
+    mutationFn: (input: FormValues) =>
+      doCreate({
+        data: {
+          name: input.name,
+          email: input.email,
+          password: input.password,
+          role: input.role,
+          telephone: input.telephone || undefined,
+          whatsapp: input.whatsapp || undefined,
+        },
+      }),
     onSuccess: () => {
       toast.success("Membre ajouté");
       refresh();
@@ -87,8 +104,22 @@ function PersonnelPage() {
   });
 
   const updateMut = useMutation({
-    mutationFn: (input: { id: string; name: string; role: AppRole }) =>
-      doUpdate({ data: input }),
+    mutationFn: (input: {
+      id: string;
+      name: string;
+      role: AppRole;
+      telephone: string;
+      whatsapp: string;
+    }) =>
+      doUpdate({
+        data: {
+          id: input.id,
+          name: input.name,
+          role: input.role,
+          telephone: input.telephone || undefined,
+          whatsapp: input.whatsapp || undefined,
+        },
+      }),
     onSuccess: () => {
       toast.success("Membre mis à jour");
       refresh();
@@ -147,6 +178,8 @@ function PersonnelPage() {
                 <TableHead>Nom</TableHead>
                 <TableHead>Email</TableHead>
                 <TableHead>Rôle</TableHead>
+                <TableHead>Téléphone</TableHead>
+                <TableHead>WhatsApp</TableHead>
                 <TableHead>Statut</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -154,14 +187,14 @@ function PersonnelPage() {
             <TableBody>
               {isLoading && (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center text-muted-foreground">
+                  <TableCell colSpan={7} className="text-center text-muted-foreground">
                     Chargement…
                   </TableCell>
                 </TableRow>
               )}
               {!isLoading && (data?.length ?? 0) === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center text-muted-foreground">
+                  <TableCell colSpan={7} className="text-center text-muted-foreground">
                     Aucun membre.
                   </TableCell>
                 </TableRow>
@@ -171,6 +204,8 @@ function PersonnelPage() {
                   <TableCell className="font-medium">{p.name}</TableCell>
                   <TableCell className="text-muted-foreground">{p.email}</TableCell>
                   <TableCell>{ROLE_LABELS[p.role]}</TableCell>
+                  <TableCell className="text-muted-foreground">{p.telephone ?? "—"}</TableCell>
+                  <TableCell className="text-muted-foreground">{p.whatsapp ?? "—"}</TableCell>
                   <TableCell>
                     {p.status === "active" ? (
                       <Badge variant="secondary">Actif</Badge>
@@ -235,25 +270,80 @@ function PersonnelPage() {
   );
 }
 
+function PhoneFields({
+  telephone,
+  whatsapp,
+  sameAsTel,
+  onTelephoneChange,
+  onWhatsappChange,
+  onSameChange,
+}: {
+  telephone: string;
+  whatsapp: string;
+  sameAsTel: boolean;
+  onTelephoneChange: (v: string) => void;
+  onWhatsappChange: (v: string) => void;
+  onSameChange: (v: boolean) => void;
+}) {
+  return (
+    <>
+      <div className="space-y-2">
+        <Label htmlFor="ph-tel">Téléphone</Label>
+        <Input
+          id="ph-tel"
+          type="tel"
+          value={telephone}
+          onChange={(e) => {
+            onTelephoneChange(e.target.value);
+            if (sameAsTel) onWhatsappChange(e.target.value);
+          }}
+          placeholder="+212 6 12 34 56 78"
+        />
+      </div>
+      <label className="flex cursor-pointer items-center gap-2 text-sm">
+        <Checkbox
+          checked={sameAsTel}
+          onCheckedChange={(c) => {
+            const v = c === true;
+            onSameChange(v);
+            if (v) onWhatsappChange(telephone);
+          }}
+        />
+        WhatsApp identique au téléphone
+      </label>
+      {!sameAsTel && (
+        <div className="space-y-2">
+          <Label htmlFor="ph-wa">Numéro WhatsApp</Label>
+          <Input
+            id="ph-wa"
+            type="tel"
+            value={whatsapp}
+            onChange={(e) => onWhatsappChange(e.target.value)}
+            placeholder="+212 6 12 34 56 78"
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
 function AddDialog({
   onSubmit,
   submitting,
 }: {
-  onSubmit: (v: {
-    name: string;
-    email: string;
-    password: string;
-    role: AppRole;
-  }) => Promise<void>;
+  onSubmit: (v: FormValues) => Promise<void>;
   submitting: boolean;
 }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<AppRole>("agent_vente");
+  const [telephone, setTelephone] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
+  const [sameAsTel, setSameAsTel] = useState(true);
 
   return (
-    <DialogContent>
+    <DialogContent className="max-h-[90vh] overflow-y-auto">
       <DialogHeader>
         <DialogTitle>Ajouter un membre</DialogTitle>
       </DialogHeader>
@@ -261,11 +351,15 @@ function AddDialog({
         className="space-y-4"
         onSubmit={async (e) => {
           e.preventDefault();
-          await onSubmit({ name, email, password, role });
+          const wa = sameAsTel ? telephone : whatsapp;
+          await onSubmit({ name, email, password, role, telephone, whatsapp: wa });
           setName("");
           setEmail("");
           setPassword("");
           setRole("agent_vente");
+          setTelephone("");
+          setWhatsapp("");
+          setSameAsTel(true);
         }}
       >
         <div className="space-y-2">
@@ -291,6 +385,14 @@ function AddDialog({
             </SelectContent>
           </Select>
         </div>
+        <PhoneFields
+          telephone={telephone}
+          whatsapp={whatsapp}
+          sameAsTel={sameAsTel}
+          onTelephoneChange={setTelephone}
+          onWhatsappChange={setWhatsapp}
+          onSameChange={setSameAsTel}
+        />
         <DialogFooter>
           <Button type="submit" disabled={submitting}>
             {submitting ? "Création…" : "Créer"}
@@ -307,14 +409,19 @@ function EditDialog({
   submitting,
 }: {
   person: Personnel;
-  onSubmit: (v: { name: string; role: AppRole }) => Promise<void>;
+  onSubmit: (v: { name: string; role: AppRole; telephone: string; whatsapp: string }) => Promise<void>;
   submitting: boolean;
 }) {
   const [name, setName] = useState(person.name);
   const [role, setRole] = useState<AppRole>(person.role);
+  const [telephone, setTelephone] = useState(person.telephone ?? "");
+  const [whatsapp, setWhatsapp] = useState(person.whatsapp ?? "");
+  const [sameAsTel, setSameAsTel] = useState(
+    !person.whatsapp || person.whatsapp === person.telephone,
+  );
 
   return (
-    <DialogContent>
+    <DialogContent className="max-h-[90vh] overflow-y-auto">
       <DialogHeader>
         <DialogTitle>Modifier {person.email}</DialogTitle>
       </DialogHeader>
@@ -322,7 +429,8 @@ function EditDialog({
         className="space-y-4"
         onSubmit={async (e) => {
           e.preventDefault();
-          await onSubmit({ name, role });
+          const wa = sameAsTel ? telephone : whatsapp;
+          await onSubmit({ name, role, telephone, whatsapp: wa });
         }}
       >
         <div className="space-y-2">
@@ -340,6 +448,14 @@ function EditDialog({
             </SelectContent>
           </Select>
         </div>
+        <PhoneFields
+          telephone={telephone}
+          whatsapp={whatsapp}
+          sameAsTel={sameAsTel}
+          onTelephoneChange={setTelephone}
+          onWhatsappChange={setWhatsapp}
+          onSameChange={setSameAsTel}
+        />
         <DialogFooter>
           <Button type="submit" disabled={submitting}>
             {submitting ? "Enregistrement…" : "Enregistrer"}

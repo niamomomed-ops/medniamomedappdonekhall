@@ -8,6 +8,7 @@ import { OpenCaisseButton } from "@/components/OpenCaisseButton";
 import { MainNav } from "@/components/MainNav";
 import { NotificationBell } from "@/components/NotificationBell";
 import { CarteDeVisiteButton } from "@/components/CarteDeVisiteButton";
+import { ColisRecuButton } from "@/components/ColisRecuButton";
 import { BirthdayIndicator } from "@/components/BirthdayIndicator";
 import { UrgentBanner } from "@/components/UrgentBanner";
 import {
@@ -62,6 +63,7 @@ export function DashboardShell({ role, title, subtitle, accent, children }: Prop
             <NotificationBell />
             <BirthdayIndicator />
             <CarteDeVisiteButton />
+            <ColisRecuButton />
             <OpenCaisseButton />
             <CloseCaisseButton />
             <Button variant="outline" size="sm" onClick={handleLogout}>
@@ -88,6 +90,7 @@ export function DashboardShell({ role, title, subtitle, accent, children }: Prop
                 <div className="flex flex-wrap gap-2">
                   <BirthdayIndicator />
                   <CarteDeVisiteButton />
+                  <ColisRecuButton />
                   <OpenCaisseButton />
                   <CloseCaisseButton />
                 </div>

@@ -692,35 +692,36 @@ function CommandesListPage() {
       {/* Filter cards + search + sort */}
       <div className="mb-4 space-y-3">
         <div
-          className={`grid gap-3 ${
+          className={`grid gap-2 ${
             cards.length >= 6
-              ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"
-              : "grid-cols-2 sm:grid-cols-4"
+              ? "grid-cols-3 sm:grid-cols-4 lg:grid-cols-8"
+              : "grid-cols-3 sm:grid-cols-5"
           }`}
         >
           {cards.map((card) => {
             const active = filter === card.key;
             const count = counts[card.key] ?? 0;
             const tone = TONE_STYLES[card.tone];
+            const blink = card.key === "problemes" && count > 0;
             return (
               <button
                 key={card.key}
                 type="button"
                 onClick={() => setFilter(card.key)}
-                className={`flex flex-col items-start gap-1 rounded-xl border-2 p-3 text-left transition-all ${
+                className={`flex flex-col items-start gap-0.5 rounded-lg border-2 p-2 text-left transition-all ${
                   active ? tone.active : tone.idle
-                }`}
+                } ${blink ? "animate-pulse ring-2 ring-red-500/60" : ""}`}
               >
-                <span className={`text-3xl font-bold tabular-nums ${tone.count}`}>
+                <span className={`text-xl font-bold tabular-nums ${tone.count}`}>
                   {count}
                 </span>
-                <span className="text-xs font-medium text-foreground">
+                <span className="text-[11px] font-medium text-foreground leading-tight">
                   {card.label}
                 </span>
-            </button>
-          );
-        })}
-      </div>
+              </button>
+            );
+          })}
+        </div>
 
       <div className="flex flex-col lg:flex-row gap-4 items-start">
         <div className="flex-1 min-w-0 space-y-3 w-full">

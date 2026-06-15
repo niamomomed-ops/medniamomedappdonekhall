@@ -3,7 +3,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useState } from "react";
-import { ArrowLeft, CheckCircle2, History as HistoryIcon, Paperclip, Printer, RotateCcw, Trash2, User } from "lucide-react";
+import { ArrowLeft, CheckCircle2, FileText, History as HistoryIcon, Paperclip, Printer, RotateCcw, Trash2, User } from "lucide-react";
+import { getFactureByMutuelle } from "@/lib/factures-mutuelle.functions";
+import { FactureMutuelleBlock } from "@/components/FactureMutuelleBlock";
 import { RoleGuard } from "@/components/RoleGuard";
 import { DashboardShell } from "@/components/DashboardShell";
 import { Button } from "@/components/ui/button";
@@ -140,11 +142,13 @@ function MutuelleDetailPage() {
   const doUnmark = useServerFn(unmarkDemandeRemplie);
   const fetchDebt = useServerFn(getClientDebt);
   const doDelete = useServerFn(deleteDemandeMutuelle);
+  const fetchFacture = useServerFn(getFactureByMutuelle);
 
   const [printOpen, setPrintOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [markOpen, setMarkOpen] = useState(false);
   const [addJustifsOpen, setAddJustifsOpen] = useState(false);
+  const [showFactureBlock, setShowFactureBlock] = useState(false);
   const shellRole: AppRole = role === "admin" ? "admin" : "agent_vente";
   const isAdmin = role === "admin";
   const canEdit = role === "admin" || role === "agent_vente";
@@ -153,6 +157,13 @@ function MutuelleDetailPage() {
     queryKey: ["mutuelle", id],
     queryFn: () => fetchOne({ data: { id } }),
   });
+
+  const factureQ = useQuery({
+    queryKey: ["facture-mutuelle", id],
+    queryFn: () => fetchFacture({ data: { demande_mutuelle_id: id } }),
+    enabled: isAdmin,
+  });
+  const existingFacture = factureQ.data;
 
   const invalidateAll = () => {
     qc.invalidateQueries({ queryKey: ["mutuelle", id] });
@@ -238,6 +249,7 @@ function MutuelleDetailPage() {
                   canEdit={canEdit}
                   badgeOnly
                 />
+
               </div>
             </div>
           </div>
@@ -399,7 +411,29 @@ function MutuelleDetailPage() {
 
               </table>
             </div>
+            {isAdmin && (
+              <div className="flex justify-end border-t border-border px-4 py-3">
+                <Button
+                  size="sm"
+                  variant={existingFacture ? "outline" : "default"}
+                  onClick={() => setShowFactureBlock((v) => !v)}
+                >
+                  <FileText className="mr-1.5 h-3.5 w-3.5" />
+                  {existingFacture
+                    ? row.statut === "livree"
+                      ? `Voir Facture ${existingFacture.numero_facture}`
+                      : `Voir/Modifier Facture ${existingFacture.numero_facture}`
+                    : "Créer Facture"}
+                </Button>
+              </div>
+            )}
           </div>
+
+          {isAdmin && showFactureBlock && (
+            <FactureMutuelleBlock demandeId={row.id} readOnly={row.statut === "livree"} />
+          )}
+
+
 
           {/* Statut & Action */}
           <div className="rounded-xl border border-border bg-card p-4">
@@ -456,7 +490,9 @@ function MutuelleDetailPage() {
                     {row.statut === "en_attente" ? (
                       <Button
                         onClick={() => setMarkOpen(true)}
-                        className="bg-emerald-600 text-white hover:bg-emerald-700"
+                        disabled={!existingFacture}
+                        title={!existingFacture ? "Enregistrez d'abord la facture" : undefined}
+                        className="bg-emerald-600 text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <CheckCircle2 className="mr-2 h-4 w-4" />
                         Marquer comme remplie
@@ -621,6 +657,8 @@ function MutuelleDetailPage() {
         onOpenChange={setMarkOpen}
         demandeId={id}
         onDone={invalidateAll}
+        lockedPrixMonture={existingFacture ? Number(existingFacture.prix_monture) : undefined}
+        lockedPrixVerre={existingFacture ? Number(existingFacture.prix_verre) : undefined}
       />
 
       <AddJustifsDialog

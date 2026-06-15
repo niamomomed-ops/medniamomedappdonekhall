@@ -5,6 +5,16 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const ROLES = ["admin", "agent_vente", "agent_montage"] as const;
 
+const phoneSchema = z
+  .union([
+    z.string().trim().regex(/^[0-9+\s().-]{6,20}$/u, "Format de téléphone invalide"),
+    z.literal(""),
+    z.null(),
+    z.undefined(),
+  ])
+  .optional()
+  .transform((v) => (v && String(v).trim() ? String(v).trim() : null));
+
 async function assertAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase
     .from("user_roles")
@@ -52,6 +62,8 @@ export const createPersonnel = createServerFn({ method: "POST" })
         email: z.string().trim().email().max(255),
         password: z.string().min(6).max(72),
         role: z.enum(ROLES),
+        telephone: phoneSchema,
+        whatsapp: phoneSchema,
       })
       .parse(input),
   )
@@ -85,7 +97,9 @@ export const createPersonnel = createServerFn({ method: "POST" })
       email: data.email,
       role: data.role,
       status: "active",
-    });
+      telephone: data.telephone,
+      whatsapp: data.whatsapp,
+    } as any);
     if (persErr) {
       await adminClient.auth.admin.deleteUser(newId);
       throw new Error(persErr.message);
@@ -102,6 +116,8 @@ export const updatePersonnel = createServerFn({ method: "POST" })
         id: z.string().uuid(),
         name: z.string().trim().min(1).max(100),
         role: z.enum(ROLES),
+        telephone: phoneSchema,
+        whatsapp: phoneSchema,
       })
       .parse(input),
   )
@@ -111,7 +127,12 @@ export const updatePersonnel = createServerFn({ method: "POST" })
 
     const { error: pErr } = await adminClient
       .from("personnel")
-      .update({ name: data.name, role: data.role })
+      .update({
+        name: data.name,
+        role: data.role,
+        telephone: data.telephone,
+        whatsapp: data.whatsapp,
+      } as any)
       .eq("id", data.id);
     if (pErr) throw new Error(pErr.message);
 
@@ -158,7 +179,6 @@ export const setPersonnelStatus = createServerFn({ method: "POST" })
       .eq("id", data.id);
     if (pErr) throw new Error(pErr.message);
 
-    // Ban or unban at the auth level so suspended users cannot sign in
     const { error: authErr } = await adminClient.auth.admin.updateUserById(
       data.id,
       { ban_duration: data.status === "suspended" ? "876000h" : "none" } as Parameters<
@@ -179,4 +199,29 @@ export const getMyStatus = createServerFn({ method: "GET" })
       .eq("id", context.userId)
       .maybeSingle();
     return { status: (data?.status as "active" | "suspended" | undefined) ?? null };
+  });
+
+export type MontageAgent = {
+  id: string;
+  name: string;
+  whatsapp: string;
+};
+
+export const listMontageAgents = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("personnel")
+      .select("id, name, telephone, whatsapp, status, role")
+      .eq("role", "agent_montage")
+      .eq("status", "active");
+    if (error) throw new Error(error.message);
+    const agents: MontageAgent[] = (data ?? [])
+      .map((p: any) => {
+        const wa = (p.whatsapp && String(p.whatsapp).trim()) ||
+          (p.telephone && String(p.telephone).trim()) || "";
+        return { id: p.id as string, name: p.name as string, whatsapp: wa };
+      })
+      .filter((a) => a.whatsapp.length > 0);
+    return agents;
   });

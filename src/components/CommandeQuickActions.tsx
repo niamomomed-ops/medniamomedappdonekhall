@@ -2,16 +2,7 @@ import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { MoreHorizontal, Zap, Phone, CheckCircle2, PackageCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Phone, CheckCircle2, PackageCheck, AlertTriangle, ArrowRight } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -220,16 +211,14 @@ const eyesToCheck: "od" | "og" | "both" = hasActiveReclamation
     },
   });
 
-  if (
+  const noActions =
     nextOptions.length === 0 &&
     !showCallAction &&
     !showReceivedAction &&
     !showReclamMarkSent &&
     !showReclamResolve &&
-    !showCasseMarkSent
-  ) {
-    return null;
-  }
+    !showCasseMarkSent;
+
 
   const confirmLabel =
     pending?.kind === "status"
@@ -278,117 +267,97 @@ const eyesToCheck: "od" | "og" | "both" = hasActiveReclamation
     },
   });
 
+  const blockedByReclam = hasActiveReclamation && role === "agent_montage" && !showReclamResolve;
+
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={(e) => e.stopPropagation()}
-            title="Actions rapides"
+      <div
+        className="flex flex-wrap items-center gap-1.5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {noActions && blockedByReclam && (
+          <span className="text-xs italic text-muted-foreground">
+            Réclamation en cours — en attente de l'agent de vente
+          </span>
+        )}
+        {noActions && !blockedByReclam && (
+          <span className="text-xs italic text-muted-foreground">
+            Aucune action disponible pour votre rôle
+          </span>
+        )}
+
+        {nextOptions.map((s) => {
+          const disabled = s === "en_montage" && blockedEnMontage;
+          const isCasse = s === "casse_montage";
+          return (
+            <ChipButton
+              key={s}
+              variant={isCasse ? "destructive" : "primary"}
+              disabled={disabled}
+              title={disabled ? "Monture client requise" : undefined}
+              onClick={() => {
+                if (disabled) return;
+                setPending(
+                  isCasse
+                    ? { kind: "casse" }
+                    : s === "livree"
+                    ? { kind: "livraison" }
+                    : s === "verre_recu"
+                    ? { kind: "quality" }
+                    : { kind: "status", status: s },
+                );
+              }}
+            >
+              {isCasse ? (
+                <AlertTriangle className="h-3.5 w-3.5" />
+              ) : (
+                <ArrowRight className="h-3.5 w-3.5" />
+              )}
+              {STATUS_LABELS[s]}
+            </ChipButton>
+          );
+        })}
+
+        {showCallAction && (
+          <ChipButton variant="primary" onClick={() => setPending({ kind: "called" })}>
+            <Phone className="h-3.5 w-3.5" /> Marquer comme appelé
+          </ChipButton>
+        )}
+        {showReceivedAction && (
+          <ChipButton variant="primary" onClick={() => setPending({ kind: "received" })}>
+            <CheckCircle2 className="h-3.5 w-3.5" /> Monture reçue
+          </ChipButton>
+        )}
+
+        {showReclamMarkSent && (
+          <ChipButton
+            variant="neutral"
+            disabled={reclamSentMut.isPending}
+            onClick={() => reclamSentMut.mutate()}
           >
-            <MoreHorizontal className="h-4 w-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <DropdownMenuLabel className="flex items-center gap-1.5 text-xs">
-            <Zap className="h-3.5 w-3.5" /> Actions rapides
-          </DropdownMenuLabel>
-          {nextOptions.length > 0 && <DropdownMenuSeparator />}
-          {nextOptions.map((s) => {
-            const disabled = s === "en_montage" && blockedEnMontage;
-            const isCasse = s === "casse_montage";
-            return (
-              <DropdownMenuItem
-                key={s}
-                disabled={disabled}
-                onSelect={(e) => {
-                  e.preventDefault();
-                  if (disabled) return;
-                  setPending(
-                    isCasse
-                      ? { kind: "casse" }
-                      : s === "livree"
-                      ? { kind: "livraison" }
-                      : s === "verre_recu"
-                      ? { kind: "quality" }
-                      : { kind: "status", status: s },
-                  );
-                }}
-                className={isCasse ? "text-red-600 focus:text-red-700" : ""}
-              >
-                → {STATUS_LABELS[s]}
-                {disabled ? " (monture client requise)" : ""}
-              </DropdownMenuItem>
-            );
-          })}
+            <PackageCheck className="h-3.5 w-3.5" /> Marquer la réclamation envoyée
+          </ChipButton>
+        )}
+        {showCasseMarkSent && (
+          <ChipButton
+            variant="destructive"
+            disabled={casseSentMut.isPending}
+            onClick={() => casseSentMut.mutate()}
+          >
+            <PackageCheck className="h-3.5 w-3.5" /> Marquer la casse envoyée
+          </ChipButton>
+        )}
+        {showReclamResolve && (
+          <ChipButton
+            variant="primary"
+            disabled={reclamResolveMut.isPending}
+            onClick={() => reclamResolveMut.mutate()}
+          >
+            <CheckCircle2 className="h-3.5 w-3.5" /> Verre totalement reçu
+          </ChipButton>
+        )}
+      </div>
 
-          {(showCallAction || showReceivedAction) && <DropdownMenuSeparator />}
-          {showCallAction && (
-            <DropdownMenuItem
-              onSelect={(e) => {
-                e.preventDefault();
-                setPending({ kind: "called" });
-              }}
-            >
-              <Phone className="mr-2 h-3.5 w-3.5" /> Marquer comme appelé
-            </DropdownMenuItem>
-          )}
-          {showReceivedAction && (
-            <DropdownMenuItem
-              onSelect={(e) => {
-                e.preventDefault();
-                setPending({ kind: "received" });
-              }}
-            >
-              <CheckCircle2 className="mr-2 h-3.5 w-3.5" /> Monture reçue
-            </DropdownMenuItem>
-          )}
-
-          {(showReclamMarkSent || showReclamResolve) && <DropdownMenuSeparator />}
-          {showReclamMarkSent && (
-            <DropdownMenuItem
-              disabled={reclamSentMut.isPending}
-              onSelect={(e) => {
-                e.preventDefault();
-                reclamSentMut.mutate();
-              }}
-              className="text-orange-600 focus:text-orange-700"
-            >
-              <PackageCheck className="mr-2 h-3.5 w-3.5" /> Marquer la réclamation envoyée
-            </DropdownMenuItem>
-          )}
-          {showCasseMarkSent && <DropdownMenuSeparator />}
-          {showCasseMarkSent && (
-            <DropdownMenuItem
-              disabled={casseSentMut.isPending}
-              onSelect={(e) => {
-                e.preventDefault();
-                casseSentMut.mutate();
-              }}
-              className="text-red-600 focus:text-red-700"
-            >
-              <PackageCheck className="mr-2 h-3.5 w-3.5" /> Marquer la casse envoyée
-            </DropdownMenuItem>
-          )}
-          {showReclamResolve && (
-            <DropdownMenuItem
-              disabled={reclamResolveMut.isPending}
-              onSelect={(e) => {
-                e.preventDefault();
-                reclamResolveMut.mutate();
-              }}
-              className="text-emerald-600 focus:text-emerald-700"
-            >
-              <CheckCircle2 className="mr-2 h-3.5 w-3.5" /> Verre totalement reçu
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
 
       <AlertDialog
         open={isStandardPending}
@@ -470,4 +439,75 @@ const eyesToCheck: "od" | "og" | "both" = hasActiveReclamation
     </>
   );
 }
+
+type ChipVariant = "primary" | "destructive" | "neutral";
+
+function ChipButton({
+  variant,
+  disabled,
+  onClick,
+  title,
+  children,
+}: {
+  variant: ChipVariant;
+  disabled?: boolean;
+  onClick?: () => void;
+  title?: string;
+  children: React.ReactNode;
+}) {
+  const palette =
+    variant === "destructive"
+      ? { border: "#F7C1C1", bg: "#FCEBEB", color: "#791F1F", hover: "#F7C1C1" }
+      : variant === "primary"
+      ? { border: "#B5D4F4", bg: "#E6F1FB", color: "#0C447C", hover: "#B5D4F4" }
+      : null;
+
+  const baseClass =
+    "inline-flex items-center gap-1.5 rounded-md border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-35 disabled:cursor-not-allowed";
+
+  if (!palette) {
+    return (
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (!disabled) onClick?.();
+        }}
+        title={title}
+        className={`${baseClass} border-border bg-transparent text-foreground hover:bg-muted`}
+      >
+        {children}
+      </button>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!disabled) onClick?.();
+      }}
+      title={title}
+      className={baseClass}
+      style={{
+        borderColor: palette.border,
+        background: palette.bg,
+        color: palette.color,
+        borderWidth: 0.5,
+      }}
+      onMouseEnter={(e) => {
+        if (!disabled) (e.currentTarget as HTMLButtonElement).style.background = palette.hover;
+      }}
+      onMouseLeave={(e) => {
+        (e.currentTarget as HTMLButtonElement).style.background = palette.bg;
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
 

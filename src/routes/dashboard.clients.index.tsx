@@ -292,8 +292,16 @@ function ClientsPage() {
             submitting={createMut.isPending}
             existing={(data as Client[] | undefined) ?? []}
             onSubmit={async (v) => {
-              await createMut.mutateAsync(v);
+              const created = await createMut.mutateAsync(v);
               setAddOpen(false);
+              const newId = (created as { id?: string } | undefined)?.id;
+              if (newId) {
+                navigate({
+                  to: "/dashboard/clients/$id",
+                  params: { id: newId },
+                  hash: "nouvelle-correction",
+                });
+              }
             }}
           />
         </Dialog>

@@ -9,13 +9,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { useEntreprise } from "@/hooks/useEntreprise";
 import { useLogoUrl } from "@/hooks/useLogoUrl";
 import { ClientQRCode } from "@/components/ClientQRCode";
+import { useResolvedEntreprise } from "@/hooks/useEntrepriseProfils";
+import { ProfilSocieteSelector } from "@/components/ProfilSocieteSelector";
 
 export function CarteDeVisiteButton() {
   const [open, setOpen] = useState(false);
-  const { entreprise } = useEntreprise();
+  const { active: entreprise, selectedId, setSelectedId } = useResolvedEntreprise();
   const { data: logoUrl } = useLogoUrl(entreprise?.logo_url);
   const ticketRef = useRef<HTMLDivElement>(null);
 
@@ -72,6 +73,12 @@ img.logo { max-width: 60px; margin: 0 auto 4px; display: block; }
         <DialogHeader>
           <DialogTitle>Carte de visite</DialogTitle>
         </DialogHeader>
+
+        <ProfilSocieteSelector
+          selectedId={selectedId}
+          onChange={setSelectedId}
+          label="Profil société"
+        />
 
         <div
           ref={ticketRef}

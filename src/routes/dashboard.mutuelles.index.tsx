@@ -43,6 +43,8 @@ import { countMutuelleJustificatifsByDemandes } from "@/lib/mutuelle-justificati
 import { MutuelleJustifsLightboxButton } from "@/components/MutuelleJustifsBlock";
 import { Pagination } from "@/components/ui/AppPagination";
 import { usePagination } from "@/hooks/usePagination";
+import { useEntrepriseProfils } from "@/hooks/useEntrepriseProfils";
+
 
 export const Route = createFileRoute("/dashboard/mutuelles/")({
   component: () => (
@@ -71,14 +73,17 @@ function MutuellesListPage() {
   const fetchDebt = useServerFn(getClientDebt);
   
   const [q, setQ] = useState("");
-  const [statut, setStatutState] = useState<"tous" | "en_attente" | "remplie">("tous");
+  const [statut, setStatutState] = useState<"tous" | "en_attente" | "remplie">("en_attente");
   const [livraison, setLivraison] = useState<"tous" | "livree" | "pas_livree">("tous");
   const [periode, setPeriode] = useState<"tous" | "cette_semaine" | "ce_mois" | "personnalisee">("tous");
   const [dateDebut, setDateDebut] = useState<string>("");
   const [dateFin, setDateFin] = useState<string>("");
+  const [profilFilter, setProfilFilter] = useState<string>("tous");
+  const [factureFilter, setFactureFilter] = useState<"tous" | "avec" | "sans">("tous");
   const [printRow, setPrintRow] = useState<DemandeMutuelleRow | null>(null);
   const [deleteRow, setDeleteRow] = useState<DemandeMutuelleRow | null>(null);
   const [markRow, setMarkRow] = useState<DemandeMutuelleRow | null>(null);
+
 
   const setStatut = (s: "tous" | "en_attente" | "remplie") => {
     setStatutState(s);
@@ -91,12 +96,22 @@ function MutuellesListPage() {
     setPeriode("tous");
     setDateDebut("");
     setDateFin("");
+    setProfilFilter("tous");
+    setFactureFilter("tous");
   };
 
   const isDeliveryFilterDisabled = statut === "en_attente";
-  const isFilterActive = statut !== "tous" || livraison !== "tous" || periode !== "tous";
+  const isFilterActive =
+    statut !== "tous" ||
+    livraison !== "tous" ||
+    periode !== "tous" ||
+    profilFilter !== "tous" ||
+    factureFilter !== "tous";
   const dateRangeInvalid =
     periode === "personnalisee" && !!dateDebut && !!dateFin && dateDebut > dateFin;
+
+  const { data: profils = [] } = useEntrepriseProfils();
+
 
   const { data: printDebt } = useQuery({
     queryKey: ["client-debt", printRow?.client_id],
@@ -185,17 +200,25 @@ function MutuellesListPage() {
         const d = new Date(r.created_at);
         if (d < temporalRange[0] || d > temporalRange[1]) return false;
       }
+      const facture = r.factures?.[0] ?? null;
+      if (factureFilter === "avec" && !facture) return false;
+      if (factureFilter === "sans" && facture) return false;
+      if (profilFilter !== "tous") {
+        if (!facture || facture.profil_id !== profilFilter) return false;
+      }
       if (!term) return true;
       const hay = [
         r.numero_demande,
         r.clients?.nom_complet ?? "",
         r.organisme ?? "",
+        facture?.numero_facture ?? "",
+        facture?.entreprise_profils?.nom ?? "",
       ]
         .join(" ")
         .toLowerCase();
       return hay.includes(term);
     });
-  }, [rows, q, statut, livraison, temporalRange]);
+  }, [rows, q, statut, livraison, temporalRange, profilFilter, factureFilter]);
 
 
   const {
@@ -203,7 +226,8 @@ function MutuellesListPage() {
     setPage,
     visible,
     total: totalItems,
-  } = usePagination(filtered, [q, statut, livraison, periode, dateDebut, dateFin]);
+  } = usePagination(filtered, [q, statut, livraison, periode, dateDebut, dateFin, profilFilter, factureFilter]);
+
 
   const isAdmin = role === "admin";
   const shellRole: AppRole = isAdmin ? "admin" : "agent_vente";
@@ -336,8 +360,43 @@ function MutuellesListPage() {
                 )}
               </div>
             </div>
+
+            <div className="flex flex-col gap-1">
+              <span className="text-xs font-medium text-muted-foreground">Profil société</span>
+              <select
+                value={profilFilter}
+                onChange={(e) => setProfilFilter(e.target.value)}
+                className="h-9 rounded-md border border-border bg-background px-2 text-sm"
+              >
+                <option value="tous">Tous les profils</option>
+                {profils.map((p) => (
+                  <option key={p.id} value={p.id}>{p.nom}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <span className="text-xs font-medium text-muted-foreground">Facture</span>
+              <div className="flex items-center gap-1 rounded-md border border-border p-0.5 w-fit">
+                {(["tous", "avec", "sans"] as const).map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setFactureFilter(s)}
+                    className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                      factureFilter === s
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {s === "tous" ? "Toutes" : s === "avec" ? "Avec facture" : "Sans facture"}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
+
 
         <Button onClick={() => navigate({ to: "/dashboard/mutuelles/new" })}>
           <Plus className="mr-2 h-4 w-4" /> Nouvelle demande
@@ -354,6 +413,8 @@ function MutuellesListPage() {
               <TableHead>Client</TableHead>
               <TableHead>Organisme</TableHead>
               <TableHead>Source</TableHead>
+              <TableHead>Profil</TableHead>
+              <TableHead>N° Facture</TableHead>
               <TableHead className="text-right">Nb cmd.</TableHead>
               <TableHead className="text-right">Total</TableHead>
               <TableHead className="text-right">Remb.</TableHead>
@@ -366,18 +427,19 @@ function MutuellesListPage() {
           <TableBody>
             {isLoading && (
               <TableRow>
-                <TableCell colSpan={11} className="py-8 text-center text-muted-foreground">
+                <TableCell colSpan={13} className="py-8 text-center text-muted-foreground">
                   Chargement…
                 </TableCell>
               </TableRow>
             )}
             {!isLoading && filtered.length === 0 && (
               <TableRow>
-                <TableCell colSpan={11} className="py-8 text-center text-muted-foreground">
+                <TableCell colSpan={13} className="py-8 text-center text-muted-foreground">
                   Aucune demande.
                 </TableCell>
               </TableRow>
             )}
+
             {visible.map((r) => {
               const total = (r.demande_mutuelle_commandes ?? []).reduce(
                 (acc, link) => acc + Number(link.commandes?.montant ?? 0),
@@ -407,7 +469,21 @@ function MutuellesListPage() {
                   <TableCell className="text-sm text-muted-foreground">
                     {SOURCE_LABEL[r.source_correction] ?? r.source_correction}
                   </TableCell>
+                  <TableCell className="text-sm text-muted-foreground">
+                    {r.factures?.[0]?.entreprise_profils?.nom ?? "—"}
+                  </TableCell>
+                  <TableCell className="text-sm">
+                    {r.factures?.[0]?.numero_facture ? (
+                      <span className="inline-flex items-center gap-1 font-medium">
+                        <FileText className="h-3.5 w-3.5" />
+                        {r.factures[0].numero_facture}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </TableCell>
                   <TableCell className="text-right tabular-nums">{nb}</TableCell>
+
                   <TableCell className="text-right tabular-nums">{fmt(total)}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {r.total_remboursement != null
@@ -452,33 +528,6 @@ function MutuellesListPage() {
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-2">
-                      {isAdmin && r.statut === "en_attente" && (
-                        <Button
-                          size="sm"
-                          className="bg-emerald-600 text-white hover:bg-emerald-700"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setMarkRow(r);
-                          }}
-                        >
-                          <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
-                          Marquer comme remplie
-                        </Button>
-                      )}
-                      {isAdmin && r.statut === "remplie" && (
-                        <Button
-                          size="sm"
-                          className="bg-amber-500 text-white hover:bg-amber-600"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            unmarkMut.mutate(r.id);
-                          }}
-                          disabled={unmarkMut.isPending}
-                        >
-                          <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-                          Remettre en attente
-                        </Button>
-                      )}
                       {r.statut === "en_attente" && (isAdmin || r.created_by === user?.id) && (
                         <Button
                           size="sm"
@@ -488,9 +537,10 @@ function MutuellesListPage() {
                             e.stopPropagation();
                             setDeleteRow(r);
                           }}
+                          aria-label="Supprimer"
+                          title="Supprimer"
                         >
-                          <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                          Supprimer
+                          <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       )}
                       {(countsMap[r.id] ?? 0) > 0 && (
@@ -507,8 +557,7 @@ function MutuellesListPage() {
                           setPrintRow(r);
                         }}
                       >
-                        <Printer className="mr-1.5 h-3.5 w-3.5" />
-                        Imprimer
+                        <Printer className="h-3.5 w-3.5" />
                       </Button>
                     </div>
                   </TableCell>
@@ -607,36 +656,16 @@ function MutuellesListPage() {
                   canEdit
                   statut={r.statut}
                 />
-                {isAdmin && r.statut === "en_attente" && (
-                  <Button
-                    size="sm"
-                    className="bg-emerald-600 text-white hover:bg-emerald-700"
-                    onClick={(e) => { e.stopPropagation(); setMarkRow(r); }}
-                  >
-                    <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
-                    Remplie
-                  </Button>
-                )}
-                {isAdmin && r.statut === "remplie" && (
-                  <Button
-                    size="sm"
-                    className="bg-amber-500 text-white hover:bg-amber-600"
-                    onClick={(e) => { e.stopPropagation(); unmarkMut.mutate(r.id); }}
-                    disabled={unmarkMut.isPending}
-                  >
-                    <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-                    En attente
-                  </Button>
-                )}
                 {r.statut === "en_attente" && (isAdmin || r.created_by === user?.id) && (
                   <Button
                     size="sm"
                     variant="outline"
                     className="border-destructive/40 text-destructive hover:bg-destructive/10"
                     onClick={(e) => { e.stopPropagation(); setDeleteRow(r); }}
+                    aria-label="Supprimer"
+                    title="Supprimer"
                   >
-                    <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                    Supprimer
+                    <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 )}
                 {(countsMap[r.id] ?? 0) > 0 && (

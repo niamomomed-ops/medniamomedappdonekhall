@@ -35,6 +35,8 @@ import { Switch } from "@/components/ui/switch";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { ConfirmCodeField, randomConfirmCode } from "@/components/ConfirmCodeField";
 import { ReceiptDialog } from "@/components/ReceiptDialog";
+import { Checkbox } from "@/components/ui/checkbox";
+
 
 
 const searchSchema = z.object({
@@ -405,6 +407,16 @@ function CreateCommandePage() {
 
   const [createdCommande, setCreatedCommande] = useState<any>(null);
   const [recuOpen, setRecuOpen] = useState(false);
+  const [consentCylindreFab, setConsentCylindreFab] = useState(false);
+
+  const odCylNum = parseFloat(odCylinder);
+  const ogCylNum = parseFloat(ogCylinder);
+  const cylindreFabrication =
+    type !== "" &&
+    type !== "lentilles" &&
+    ((!Number.isNaN(odCylNum) && eyesOrdered !== "og" && odCylNum < -3) ||
+      (!Number.isNaN(ogCylNum) && eyesOrdered !== "od" && ogCylNum < -3));
+
 
   const guardRole = role === "agent_vente" ? "agent_vente" : "admin";
   const backHome = role ? ROLE_HOME[role] : "/dashboard/admin";
@@ -829,7 +841,7 @@ function CreateCommandePage() {
                       </>
                     )}
                     {type !== "lentilles" && (
-                      <Field label="Addition"><NumInput value={odAddition} onChange={setOdAddition} /></Field>
+                      <Field label="Addition"><NumInput value={odAddition} onChange={setOdAddition} min={0} /></Field>
                     )}
                   </div>
                 </div>
@@ -873,7 +885,7 @@ function CreateCommandePage() {
                       </>
                     )}
                     {type !== "lentilles" && (
-                      <Field label="Addition"><NumInput value={ogAddition} onChange={setOgAddition} /></Field>
+                      <Field label="Addition"><NumInput value={ogAddition} onChange={setOgAddition} min={0} /></Field>
                     )}
                   </div>
                 </div>
@@ -1010,6 +1022,37 @@ function CreateCommandePage() {
           </CardContent>
         </Card>
 
+        {cylindreFabrication && (
+          <Card className="border-amber-500/50 bg-amber-50 dark:bg-amber-950/20">
+            <CardContent className="p-6">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                <div className="space-y-2">
+                  <p className="text-sm font-semibold text-amber-900 dark:text-amber-100">
+                    Verre en fabrication — cylindre supérieur à −3.00
+                  </p>
+                  <p className="text-xs text-amber-900/80 dark:text-amber-100/80">
+                    La valeur du cylindre dépasse −3.00 sur au moins un œil. Le verre devra être
+                    fabriqué sur mesure, ce qui implique <b>une hausse de prix</b> et{" "}
+                    <b>un délai de livraison plus long</b>.
+                  </p>
+                  <label className="flex items-start gap-2 text-sm text-amber-900 dark:text-amber-100">
+                    <Checkbox
+                      checked={consentCylindreFab}
+                      onCheckedChange={(v) => setConsentCylindreFab(!!v)}
+                      className="mt-0.5"
+                    />
+                    <span>
+                      Je comprends et confirme que le client a été informé du surcoût et du
+                      délai supplémentaire.
+                    </span>
+                  </label>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
 
         <Card>
           <CardContent className="p-6">
@@ -1020,6 +1063,7 @@ function CreateCommandePage() {
                 onChange={(e) => setNotes(e.target.value)}
               />
             </Field>
+
           </CardContent>
         </Card>
 
@@ -1035,7 +1079,8 @@ function CreateCommandePage() {
                   createMut.isPending ||
                   Boolean(createdCommande) ||
                   !confirmValid ||
-                  (parseFloat(avance) || 0) > (parseFloat(montant) || 0) + 0.001
+                  (parseFloat(avance) || 0) > (parseFloat(montant) || 0) + 0.001 ||
+                  (cylindreFabrication && !consentCylindreFab)
                 }
               >
                 <Save className="mr-2 h-4 w-4" />
