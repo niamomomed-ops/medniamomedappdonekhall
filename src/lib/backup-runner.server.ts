@@ -3,8 +3,36 @@
 
 type Sb = any;
 
+const CHUNK_SIZE = 1000;
+
+/** Lit une table par tranches de 1000 lignes (évite les pics mémoire / CPU). */
+export async function selectAllChunked(
+  sb: Sb,
+  table: string,
+  select = "*",
+): Promise<{ data: Record<string, unknown>[]; error: { message: string } | null }> {
+  const out: Record<string, unknown>[] = [];
+  let ordered = true;
+  for (let from = 0; ; from += CHUNK_SIZE) {
+    let q = sb.from(table).select(select).range(from, from + CHUNK_SIZE - 1);
+    if (ordered) q = q.order("id", { ascending: true });
+    let { data, error } = await q;
+    if (error && ordered && from === 0) {
+      // Table sans colonne "id" : on réessaie sans tri
+      ordered = false;
+      ({ data, error } = await sb.from(table).select(select).range(0, CHUNK_SIZE - 1));
+    }
+    if (error) return { data: out, error };
+    const rows = (data ?? []) as Record<string, unknown>[];
+    for (const r of rows) out.push(r);
+    if (rows.length < CHUNK_SIZE) break;
+  }
+  return { data: out, error: null };
+}
+
 const STATIC_TABLES = [
   "entreprise",
+  "entreprise_profils",
   "personnel",
   "clients",
   "client_felicitations",
@@ -18,6 +46,7 @@ const STATIC_TABLES = [
   "versements",
   "transactions",
   "progressive_measurements",
+  "factures",
   "demandes_mutuelles",
   "demande_mutuelle_history",
   "demande_mutuelle_commandes",
@@ -31,6 +60,7 @@ const STATIC_TABLES = [
 const EXCLUDED_TABLES = new Set<string>([
   // jamais sauvegardés
   "schema_migrations",
+  "addon_schedule_logs",
 ]);
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -127,7 +157,7 @@ export async function generateBackup(sb: Sb): Promise<BackupOutput> {
     ].join("\n") + "\n";
 
   for (const table of tables) {
-    const { data, error } = await sb.from(table).select("*");
+    const { data, error } = await selectAllChunked(sb, table);
     if (error) {
       errors.push(`${table}: ${error.message}`);
       jsonOut[table] = [];
@@ -169,11 +199,13 @@ export async function generateBackup(sb: Sb): Promise<BackupOutput> {
     }
     totalRows += rows.length;
     const colList = cols.map(quoteIdent).join(", ");
+    const conflict = hasId ? ` ON CONFLICT (id) DO NOTHING` : ``;
+    const parts: string[] = [];
     for (const row of rows) {
       const vals = cols.map((c) => sqlLiteral(row[c], types[c])).join(", ");
-      const conflict = hasId ? ` ON CONFLICT (id) DO NOTHING` : ``;
-      sql += `INSERT INTO ${quoteIdent(table)} (${colList}) VALUES (${vals})${conflict};\n`;
+      parts.push(`INSERT INTO ${quoteIdent(table)} (${colList}) VALUES (${vals})${conflict};\n`);
     }
+    sql += parts.join("");
     sql += `\n`;
   }
 
@@ -200,14 +232,20 @@ function toBase64(s: string): string {
   return Buffer.from(s, "utf8").toString("base64");
 }
 
-async function sendEmailResend(recipients: string[], baseName: string, attachments: Attachment[]) {
-  const lov = process.env.LOVABLE_API_KEY;
-  const key = process.env.RESEND_API_KEY;
-  if (!lov || !key) {
-    throw new Error("Connecteur Resend non lié (RESEND_API_KEY manquant)");
-  }
+async function sendEmailResend(
+  recipients: string[],
+  baseName: string,
+  attachments: Attachment[],
+  opts: { apiKey?: string | null; from?: string | null },
+) {
+  // Priorité 1 : clé Resend configurée dans les réglages → appel direct api.resend.com (pas de gateway Lovable)
+  const directKey = opts.apiKey?.trim();
+  const from =
+    opts.from?.trim() ||
+    process.env.BACKUP_EMAIL_FROM ||
+    "OptiGestion <onboarding@resend.dev>";
   const body = {
-    from: process.env.BACKUP_EMAIL_FROM ?? "OptiGestion <onboarding@resend.dev>",
+    from,
     to: recipients,
     subject: `Sauvegarde OptiGestion — ${baseName}`,
     html: `<p>Sauvegarde automatique OptiGestion (${baseName}).</p><p>Voir pièces jointes.</p>`,
@@ -216,6 +254,28 @@ async function sendEmailResend(recipients: string[], baseName: string, attachmen
       content: toBase64(a.content),
     })),
   };
+
+  if (directKey) {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${directKey}`,
+      },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) throw new Error(`Resend ${r.status}: ${await r.text()}`);
+    return;
+  }
+
+  // Repli : gateway Lovable (connecteur Resend lié au projet)
+  const lov = process.env.LOVABLE_API_KEY;
+  const key = process.env.RESEND_API_KEY;
+  if (!lov || !key) {
+    throw new Error(
+      "Aucune clé Resend configurée (renseignez-la dans Sauvegardes, ou liez le connecteur Resend).",
+    );
+  }
   const r = await fetch("https://connector-gateway.lovable.dev/resend/emails", {
     method: "POST",
     headers: {
@@ -225,9 +285,7 @@ async function sendEmailResend(recipients: string[], baseName: string, attachmen
     },
     body: JSON.stringify(body),
   });
-  if (!r.ok) {
-    throw new Error(`Resend ${r.status}: ${await r.text()}`);
-  }
+  if (!r.ok) throw new Error(`Resend ${r.status}: ${await r.text()}`);
 }
 
 async function uploadToDrive(folderId: string, attachments: Attachment[]) {
@@ -288,10 +346,27 @@ export async function runBackup(
     (params.trigger === "daily" && !!settings?.daily_enabled) ||
     (params.trigger === "weekly" && !!settings?.weekly_enabled) ||
     (params.trigger === "monthly" && !!settings?.monthly_enabled) ||
-    (params.trigger === "caisse_close" && !!settings?.on_caisse_close);
+    (params.trigger === "caisse_close" && !!settings?.on_caisse_close) ||
+    (params.trigger === "caisse_open" && !!settings?.on_caisse_open);
 
   if (!triggerEnabled) {
     return { ok: true, status: "success" as const, totalRows: 0, error: "disabled", runId: null };
+  }
+
+  // Ouverture de caisse : une seule sauvegarde automatique par journée
+  // (heure Maroc = UTC). L'envoi manuel ("manual") n'est pas limité.
+  if (params.trigger === "caisse_open") {
+    const dayStart = new Date();
+    dayStart.setUTCHours(0, 0, 0, 0);
+    const { data: already } = await sb
+      .from("backup_runs")
+      .select("id")
+      .eq("trigger", "caisse_open")
+      .gte("started_at", dayStart.toISOString())
+      .limit(1);
+    if ((already ?? []).length > 0) {
+      return { ok: true, status: "success" as const, totalRows: 0, error: "already_today", runId: null };
+    }
   }
 
   const formats: string[] =
@@ -340,7 +415,15 @@ export async function runBackup(
 
     if (destinations.includes("email")) {
       try {
-        await sendEmailResend(settings.email_recipients as string[], baseName, attachments);
+        await sendEmailResend(
+          settings.email_recipients as string[],
+          baseName,
+          attachments,
+          {
+            apiKey: (settings as any)?.resend_api_key ?? null,
+            from: (settings as any)?.resend_from ?? null,
+          },
+        );
       } catch (e: any) {
         errs.push(`email: ${e?.message ?? e}`);
       }
