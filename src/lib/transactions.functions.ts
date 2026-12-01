@@ -148,8 +148,15 @@ export const listTransactions = createServerFn({ method: "GET" })
     }
     if (data.caisse_id) query = query.eq("caisse_id", data.caisse_id);
 
-    const { data: rows, error } = await query;
-    if (error) throw new Error(error.message);
+    const rows: any[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data: page, error } = await query
+        .order("id", { ascending: true })
+        .range(from, from + 999);
+      if (error) throw new Error(error.message);
+      rows.push(...((page ?? []) as any[]));
+      if ((page ?? []).length < 1000) break;
+    }
     // Uniquement les transactions saisies via le formulaire "Ajouter une
     // transaction" (is_manual). Les écritures automatiques (récupération,
     // règlement, avance commande...) sont exclues.
@@ -163,12 +170,16 @@ export const listTransactions = createServerFn({ method: "GET" })
     let caisseAgentMap = new Map<string, string | null>();
     let caisseStatusMap = new Map<string, string>();
     if (caisseIds.length > 0) {
-      const { data: cs, error: cErr } = await context.supabase
-        .from("caisses")
-        .select("id, agent_id, status")
-        .in("id", caisseIds);
-      if (cErr) throw new Error(cErr.message);
-      for (const c of (cs ?? []) as any[]) {
+      const cs: any[] = [];
+      for (let i = 0; i < caisseIds.length; i += 200) {
+        const { data: part, error: cErr } = await context.supabase
+          .from("caisses")
+          .select("id, agent_id, status")
+          .in("id", caisseIds.slice(i, i + 200));
+        if (cErr) throw new Error(cErr.message);
+        cs.push(...((part ?? []) as any[]));
+      }
+      for (const c of cs) {
         caisseAgentMap.set(c.id, c.agent_id ?? null);
         caisseStatusMap.set(c.id, c.status ?? "");
       }
