@@ -150,15 +150,26 @@ export const listClients = createServerFn({ method: "GET" })
     const hasCmd: Record<string, boolean> = {};
     const hasMut: Record<string, boolean> = {};
     if (clientIds.length > 0) {
-      const [{ data: cmds }, { data: muts }] = await Promise.all([
-        sb.from("commandes").select("client_id").in("client_id", clientIds),
-        sb
-          .from("demandes_mutuelles")
-          .select("client_id")
-          .in("client_id", clientIds),
+      const readClientIds = async (table: string): Promise<any[]> => {
+        const out: any[] = [];
+        for (let from = 0; ; from += 1000) {
+          const { data, error } = await sb
+            .from(table)
+            .select("client_id")
+            .order("id", { ascending: true })
+            .range(from, from + 999);
+          if (error) throw new Error(error.message);
+          out.push(...((data ?? []) as any[]));
+          if ((data ?? []).length < 1000) break;
+        }
+        return out;
+      };
+      const [cmds, muts] = await Promise.all([
+        readClientIds("commandes"),
+        readClientIds("demandes_mutuelles"),
       ]);
-      for (const c of (cmds ?? []) as any[]) hasCmd[c.client_id] = true;
-      for (const m of (muts ?? []) as any[]) hasMut[m.client_id] = true;
+      for (const c of cmds) if (c.client_id) hasCmd[c.client_id] = true;
+      for (const m of muts) if (m.client_id) hasMut[m.client_id] = true;
     }
     return rows.map((r) => ({
       ...r,
