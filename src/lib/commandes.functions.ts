@@ -632,22 +632,14 @@ export const listCommandes = createServerFn({ method: "GET" })
       "agent_montage",
       "imprimeur",
     ]);
-	const __t0 = Date.now();
     const sb = context.supabase as any;
     const { data, error } = await listCommandesWithEyeFallback(sb);
-	   
-
-        if (error) {
-      console.error("[perf] ERREUR lecture commandes:", JSON.stringify(error));
-      throw new Error(error.message);
-    }
+    if (error) throw new Error(error.message);
     const rawRows = data ?? [];
-	    console.log("[perf] commandes", Date.now() - __t0, "ms");
 
     // Recalculer le vrai reste pour chaque commande (montant - avance - Σversements)
     // Fetch all versements par lots + pagination (PostgREST plafonne à 1000 lignes)
-    console.log("[perf] versements", Date.now() - __t0, "ms");   
-   const commandeIds = rawRows.map((r: any) => r.id);
+    const commandeIds = rawRows.map((r: any) => r.id);
     let versementsMap: Record<string, number> = {};
      if (commandeIds.length > 0) {
       const CHUNK = 200;
@@ -757,7 +749,7 @@ export const listCommandes = createServerFn({ method: "GET" })
         }
       }
     }
-	    console.log("[perf] historique", Date.now() - __t0, "ms");
+	    
     for (const r of rows) {
       (r as any).delivered_at = deliveredMap[r.id] ?? null;
       (r as any).finalized_at =
