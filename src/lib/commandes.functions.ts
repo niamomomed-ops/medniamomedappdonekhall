@@ -704,13 +704,8 @@ export const listCommandes = createServerFn({ method: "GET" })
       .map((r: any) => r.id);
     const deliveredMap: Record<string, string> = {};
     if (livreeIds.length > 0) {
-      const { data: oh } = await sb
-        .from("order_history")
-        .select("commande_id, changed_at, new_status")
-        .eq("new_status", "livree")
-        .in("commande_id", livreeIds)
-        .order("changed_at", { ascending: false });
-      for (const h of oh ?? []) {
+      const oh = await readHistoryByIds(sb, livreeIds, "commande_id, changed_at, new_status", ["livree"]);
+      for (const h of oh) {
         if (!deliveredMap[h.commande_id]) {
           deliveredMap[h.commande_id] = h.changed_at;
         }
@@ -718,13 +713,8 @@ export const listCommandes = createServerFn({ method: "GET" })
     }
     const finalizedMap: Record<string, string> = {};
     if (finalizableIds.length > 0) {
-      const { data: oh } = await sb
-        .from("order_history")
-        .select("commande_id, changed_at, new_status")
-        .eq("new_status", "finalise")
-        .in("commande_id", finalizableIds)
-        .order("changed_at", { ascending: false });
-      for (const h of oh ?? []) {
+            const oh = await readHistoryByIds(sb, finalizableIds, "commande_id, changed_at, new_status", ["finalise"]);
+      for (const h of oh) {
         if (!finalizedMap[h.commande_id]) {
           finalizedMap[h.commande_id] = h.changed_at;
         }
