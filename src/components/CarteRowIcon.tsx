@@ -9,12 +9,19 @@ export type CarteMetaRow = {
 };
 
 async function fetchCartesByCommande(): Promise<Map<string, CarteMetaRow>> {
-  const { data, error } = await (supabase as any)
-    .from("cartes")
-    .select("commande_id, statut_envoi");
-  if (error) return new Map();
+  const all: any[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await (supabase as any)
+      .from("cartes")
+      .select("commande_id, statut_envoi")
+      .order("id", { ascending: true })
+      .range(from, from + 999);
+    if (error) return new Map();
+    all.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
   const map = new Map<string, CarteMetaRow>();
-  for (const r of data ?? []) {
+  for (const r of all) {
     // Une commande peut avoir plusieurs cartes: on agrège.
     // Statut "envoyee" uniquement si TOUTES les cartes de la commande sont envoyées.
     const prev = map.get(r.commande_id);

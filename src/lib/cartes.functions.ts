@@ -54,17 +54,23 @@ export async function getCarteByCommande(commandeId: string): Promise<Carte | nu
 }
 
 export async function listCartes(opts: { onlyMine?: boolean; userId?: string | null } = {}): Promise<CarteWithRelations[]> {
-  const { data, error } = await sb()
-    .from("cartes")
-    .select(
-      "*, clients(id, nom_complet, telephone, whatsapp), commandes(id, numero_commande, created_by, type)",
-    )
-    .order("created_at", { ascending: false });
-  if (error) {
-    if ((error as any).code === "42P01") return [];
-    throw new Error(error.message);
+  const rows: CarteWithRelations[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb()
+      .from("cartes")
+      .select(
+        "*, clients(id, nom_complet, telephone, whatsapp), commandes(id, numero_commande, created_by, type)",
+      )
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, from + 999);
+    if (error) {
+      if ((error as any).code === "42P01") return [];
+      throw new Error(error.message);
+    }
+    rows.push(...((data ?? []) as CarteWithRelations[]));
+    if ((data ?? []).length < 1000) break;
   }
-  const rows = (data as CarteWithRelations[]) ?? [];
   if (opts.onlyMine && opts.userId) {
     return rows.filter((r) => r.commandes?.created_by === opts.userId);
   }
