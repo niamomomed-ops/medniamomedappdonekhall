@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireNotFrozen } from "@/integrations/supabase/freeze-middleware";
 
 const BUCKET = "mutuelle-justificatifs";
 
@@ -20,7 +21,7 @@ const uploadSchema = z.object({
 });
 
 export const uploadMutuelleJustificatifs = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireNotFrozen])
   .inputValidator((input) => uploadSchema.parse(input))
   .handler(async ({ data, context }) => {
     const sb = context.supabase as any;
@@ -109,7 +110,7 @@ export const countMutuelleJustificatifsByDemandes = createServerFn({ method: "PO
   });
 
 export const deleteMutuelleJustificatif = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireNotFrozen])
   .inputValidator((input) =>
     z.object({ id: z.string().uuid(), file_path: z.string().min(1) }).parse(input),
   )

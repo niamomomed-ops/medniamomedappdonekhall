@@ -1,100 +1,78 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { MessageCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  buildReclamationMessage,
-  type ReclamationDetail,
-} from "@/lib/whatsapp-reclamation";
+import { buildReclamationMessageFull } from "@/lib/whatsapp-messages";
+import type { ReclamationDetail } from "@/lib/whatsapp-reclamation";
 import { useEntreprise } from "@/hooks/useEntreprise";
-
-function normalizePhone(raw: string): string {
-  return raw.replace(/[^\d+]/g, "").replace(/^\+/, "");
-}
 
 type Props = {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   commande: any | null;
+  mode?: "whatsapp" | "copy";
 };
 
-export function ReclamationWhatsappDialog({ open, onOpenChange, commande }: Props) {
-  const { entreprise } = useEntreprise();
-  const [message, setMessage] = useState("");
+function normalizePhone(raw: string): string {
+  return raw.replace(/[^\d+]/g, "").replace(/^\+/, "");
+}
 
-  const fournisseur = commande?.fournisseurs ?? null;
-  const fournisseurPhone =
-    (fournisseur?.whatsapp && String(fournisseur.whatsapp).trim()) ||
-    (fournisseur?.telephone && String(fournisseur.telephone).trim()) ||
-    "";
-  const detail = (commande?.reclamation_detail ?? {}) as ReclamationDetail;
+async function copyToClipboard(text: string) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand("copy");
+  document.body.removeChild(ta);
+}
+
+export function ReclamationWhatsappDialog({ open, onOpenChange, commande, mode = "whatsapp" }: Props) {
+  const { entreprise } = useEntreprise();
+  const firedRef = useRef(false);
 
   useEffect(() => {
-    if (open && commande) {
-      setMessage(buildReclamationMessage(commande, detail, entreprise?.nom ?? null));
-    }
-  }, [open, commande?.id, entreprise?.nom]);
-
-  const sendWhatsapp = () => {
-    if (!fournisseurPhone) {
-      toast.error("Aucun numéro WhatsApp pour ce fournisseur");
+    if (!open) {
+      firedRef.current = false;
       return;
     }
-    const url = `https://wa.me/${normalizePhone(fournisseurPhone)}?text=${encodeURIComponent(message)}`;
+    if (firedRef.current) return;
+    if (!commande) return;
+
+    const detail = (commande?.reclamation_detail ?? {}) as ReclamationDetail;
+    const message = buildReclamationMessageFull(commande, detail, entreprise);
+    firedRef.current = true;
+
+    if (mode === "copy") {
+      copyToClipboard(message)
+        .then(() => toast.success("Message copié"))
+        .catch(() => toast.error("Impossible de copier le message"))
+        .finally(() => onOpenChange(false));
+      return;
+    }
+
+    const fournisseur = commande?.fournisseurs ?? null;
+    if (!fournisseur) {
+      toast.error("Aucun fournisseur associé à cette commande");
+      onOpenChange(false);
+      return;
+    }
+    const phoneRaw =
+      (fournisseur?.whatsapp && String(fournisseur.whatsapp).trim()) ||
+      (fournisseur?.telephone && String(fournisseur.telephone).trim()) ||
+      "";
+    if (!phoneRaw) {
+      toast.error("Numéro WhatsApp du fournisseur non renseigné");
+      onOpenChange(false);
+      return;
+    }
+    const url = `https://api.whatsapp.com/send?phone=${normalizePhone(phoneRaw)}&text=${encodeURIComponent(message)}`;
     window.open(url, "_blank", "noopener,noreferrer");
     onOpenChange(false);
-  };
+  }, [open, commande, entreprise, mode, onOpenChange]);
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg" onClick={(e) => e.stopPropagation()}>
-        <DialogHeader>
-          <DialogTitle>Réclamation au fournisseur</DialogTitle>
-          <DialogDescription>
-            {fournisseur?.nom
-              ? `Message à envoyer à ${fournisseur.nom} via WhatsApp.`
-              : "Aperçu du message à envoyer via WhatsApp."}
-          </DialogDescription>
-        </DialogHeader>
-        {!fournisseur ? (
-          <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-            Aucun fournisseur associé à cette commande
-          </p>
-        ) : !fournisseurPhone ? (
-          <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-            Numéro WhatsApp du fournisseur non renseigné
-          </p>
-        ) : (
-          <Textarea
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            rows={14}
-            className="font-mono text-sm"
-          />
-        )}
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Annuler
-          </Button>
-          <Button
-            disabled={!fournisseur || !fournisseurPhone || !message.trim()}
-            onClick={sendWhatsapp}
-            className="bg-orange-600 text-white hover:bg-orange-700"
-          >
-            <MessageCircle className="mr-1.5 h-4 w-4" />
-            Envoyer sur WhatsApp
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
+  return null;
 }

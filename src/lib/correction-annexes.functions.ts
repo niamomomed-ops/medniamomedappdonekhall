@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireNotFrozen } from "@/integrations/supabase/freeze-middleware";
 
 const inputSchema = z.object({
   prescriptionId: z.string().uuid(),
@@ -17,8 +18,36 @@ const inputSchema = z.object({
     .max(10),
 });
 
-export const uploadCorrectionAnnexes = createServerFn({ method: "POST" })
+/** Liste les annexes (justificatifs) d'un lot de prescriptions. */
+export const listCorrectionAnnexes = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        prescriptionIds: z.array(z.string().uuid()).min(1).max(200),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase as any;
+    const { data: rows, error } = await sb
+      .from("correction_annexes")
+      .select("prescription_id, file_path, file_name")
+      .in("prescription_id", data.prescriptionIds);
+    if (error) throw new Error(error.message);
+    const map: Record<string, { path: string; name: string }[]> = {};
+    for (const r of rows ?? []) {
+      if (!map[r.prescription_id]) map[r.prescription_id] = [];
+      map[r.prescription_id].push({
+        path: r.file_path,
+        name: r.file_name ?? "justificatif.jpg",
+      });
+    }
+    return map;
+  });
+
+export const uploadCorrectionAnnexes = createServerFn({ method: "POST" })
+  .middleware([requireNotFrozen])
   .inputValidator((input) => inputSchema.parse(input))
   .handler(async ({ data, context }) => {
     const sb = context.supabase as any;

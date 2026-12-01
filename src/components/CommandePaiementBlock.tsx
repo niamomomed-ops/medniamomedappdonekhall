@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Pencil, Trash2, Plus, Receipt } from "lucide-react";
+import { Pencil, Trash2, Plus, Receipt, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -22,12 +22,18 @@ import {
   updateCommandeVersement,
   deleteCommandeVersement,
   updateCommandePayment,
+  correctLivreeCommandePayment,
   type CommandeVersement,
 } from "@/lib/commandes.functions";
+import { CommandeCorrectionPaiementDialog } from "@/components/CommandeCorrectionPaiementDialog";
 import { CommandeVersementDialog } from "@/components/CommandeVersementDialog";
+import { TransactionDialog } from "@/components/TransactionDialog";
+import { Dialog } from "@/components/ui/dialog";
 import { CommandePaiementEditDialog } from "@/components/CommandePaiementEditDialog";
 import { ReceiptDialog } from "@/components/ReceiptDialog";
-import { getOpenCaisseSummary } from "@/lib/caisses.functions";
+import { getCommandeCaissePosition, getOpenCaisseSummary } from "@/lib/caisses.functions";
+import { useFrozen } from "@/hooks/useFrozen";
+import { sameDayCaisseVersements } from "@/lib/compta-advance";
 
 
 const fmtMoney = (n: number) => Number(n ?? 0).toFixed(2);
@@ -58,15 +64,18 @@ export function CommandePaiementBlock({
   numeroCommande,
   clientName,
   clientPhone,
+  clientWhatsapp,
   storeName,
   type,
   montureSource,
   dateCreation,
   dateLivraison,
   commandeCaisseId,
+  salesAgentName,
   montantModified,
   avanceModified,
   isDeleted,
+  readOnly,
 }: {
   commandeId: string;
   montant: number;
@@ -76,22 +85,28 @@ export function CommandePaiementBlock({
   numeroCommande?: string | null;
   clientName?: string | null;
   clientPhone?: string | null;
+  clientWhatsapp?: string | null;
   storeName?: string | null;
   type?: string | null;
   montureSource?: "boutique" | "donnee" | null;
   dateCreation?: string | null;
   dateLivraison?: string | null;
   commandeCaisseId?: string | null;
+  salesAgentName?: string | null;
   montantModified?: boolean;
   avanceModified?: boolean;
   isDeleted?: boolean;
+  readOnly?: boolean;
 }) {
 
-  const { role } = useAuth();
+  const { role, user } = useAuth();
+  const frozen = useFrozen();
   const qc = useQueryClient();
-  const canEdit = role === "admin" || role === "agent_vente";
+  const canEdit = (role === "admin" || role === "agent_vente") && !frozen && !readOnly;
   const isGratuit = Number(montant) === 0 && Number(avance) === 0;
-  const canEditPayment = isGratuit ? role === "admin" : canEdit;
+  // Modification du paiement réservée aux admins uniquement
+  const canEditPayment = role === "admin" && !frozen && !readOnly;
+
 
   const fetchList = useServerFn(listCommandeVersements);
   const doCreate = useServerFn(createCommandeVersement);
@@ -99,6 +114,8 @@ export function CommandePaiementBlock({
   const doDelete = useServerFn(deleteCommandeVersement);
   const doUpdatePayment = useServerFn(updateCommandePayment);
   const fetchOpenCaisse = useServerFn(getOpenCaisseSummary);
+  const fetchCaissePosition = useServerFn(getCommandeCaissePosition);
+  const doCorrectPayment = useServerFn(correctLivreeCommandePayment);
 
 
   const { data: versements = [] } = useQuery({
@@ -112,6 +129,11 @@ export function CommandePaiementBlock({
   });
   const openCaisseId = openCaisse?.id ?? null;
 
+  const { data: caissePosition } = useQuery({
+    queryKey: ["commande-caisse-position", commandeId],
+    queryFn: () => fetchCaissePosition({ data: { commandeId } }),
+  });
+
   const sumVers = useMemo(
     () => versements.reduce((s, v) => s + Number(v.amount), 0),
     [versements],
@@ -123,6 +145,9 @@ export function CommandePaiementBlock({
   const [deleteTarget, setDeleteTarget] = useState<CommandeVersement | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [payEditOpen, setPayEditOpen] = useState(false);
+  const [correctionOpen, setCorrectionOpen] = useState(false);
+  const [versementReceipt, setVersementReceipt] = useState<{ amount: number; note: string | null } | null>(null);
+  const [versementPrintBlocked, setVersementPrintBlocked] = useState(false);
 
   const canEditAvance =
     commandeCaisseId != null && openCaisseId != null && commandeCaisseId === openCaisseId;
@@ -144,9 +169,11 @@ export function CommandePaiementBlock({
           note: v.note,
         },
       }),
-    onSuccess: () => {
+    onSuccess: (_r, v) => {
       toast.success("Versement enregistré");
       setAddOpen(false);
+      setVersementPrintBlocked(false);
+      setVersementReceipt({ amount: v.amount, note: v.note });
       invalidate();
     },
     onError: (e: Error) => toast.error(e.message),
@@ -180,6 +207,19 @@ export function CommandePaiementBlock({
       toast.success("Paiement modifié");
       setPayEditOpen(false);
       invalidate();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const correctionMut = useMutation({
+    mutationFn: (v: { caisse_id: string; amount: number; note: string | null }) =>
+      doCorrectPayment({ data: { commande_id: commandeId, ...v } }),
+    onSuccess: () => {
+      toast.success("Règlement enregistré — dette soldée");
+      setCorrectionOpen(false);
+      invalidate();
+      qc.invalidateQueries({ queryKey: ["dettes"] });
+      qc.invalidateQueries({ queryKey: ["open-caisse-summary"] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -297,16 +337,34 @@ export function CommandePaiementBlock({
 
       {status === "livree" ? (
         reste <= 0 ? (
-          <div className="rounded-md border border-emerald-500/50 bg-emerald-500/10 p-3 text-sm font-medium text-emerald-700 dark:text-emerald-300">
-            ✅ Soldée
+          <div className="flex items-center justify-center py-2">
+            <span className="inline-block -rotate-12 rounded border-2 border-emerald-600 px-3 py-0.5 text-sm font-bold uppercase tracking-widest text-emerald-600">
+              Payée
+            </span>
           </div>
         ) : (
-          <div className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm font-medium text-amber-700 dark:text-amber-300">
-            ⚠️ Dette enregistrée — voir fiche client
+          <div className="space-y-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm font-medium text-amber-700 dark:text-amber-300">
+            <div>⚠️ Dette enregistrée — voir fiche client</div>
+            {role === "admin" && !frozen && !isDeleted && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full bg-background"
+                onClick={() => setCorrectionOpen(true)}
+              >
+                <Wallet className="mr-1.5 h-3.5 w-3.5" />
+                Corriger le règlement
+              </Button>
+            )}
           </div>
         )
       ) : reste <= 0 ? (
-        <Row label="Reste" value="Soldé ✅" strong />
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-muted-foreground">Reste</span>
+          <span className="inline-block -rotate-12 rounded border-2 border-emerald-600 px-3 py-0.5 text-xs font-bold uppercase tracking-widest text-emerald-600">
+            Payée
+          </span>
+        </div>
       ) : (
         <Row label="Reste" value={fmtMoney(reste)} strong />
       )}
@@ -327,8 +385,7 @@ export function CommandePaiementBlock({
 
       <Button
         size="sm"
-        variant="outline"
-        className="w-full"
+        className="w-full animate-blink-green-red border shadow-sm"
         onClick={() => setReceiptOpen(true)}
       >
         <Receipt className="mr-1.5 h-3.5 w-3.5" />
@@ -338,10 +395,13 @@ export function CommandePaiementBlock({
       <ReceiptDialog
         open={receiptOpen}
         onOpenChange={setReceiptOpen}
+        
         storeName={storeName ?? null}
+        commandeId={commandeId}
         numeroCommande={numeroCommande ?? null}
         clientName={clientName ?? null}
         telephone={clientPhone ?? null}
+        whatsapp={clientWhatsapp ?? null}
         total={Number(montant)}
         verse={Number(avance) + sumVers}
         reste={reste}
@@ -349,17 +409,64 @@ export function CommandePaiementBlock({
         montureSource={montureSource ?? null}
         dateCreation={dateCreation ?? null}
         dateLivraison={dateLivraison ?? null}
+        caissePosition={caissePosition ?? null}
+        accountingAdvance={Number(avance) + sameDayCaisseVersements(versements, commandeCaisseId ?? null, dateCreation ?? null)}
+        salesAgentName={salesAgentName}
         deleted={isDeleted}
       />
 
-      <CommandeVersementDialog
-        open={addOpen}
-        onOpenChange={setAddOpen}
-        mode="create"
-        reste={reste}
-        isPending={createMut.isPending}
-        onSubmit={(v) => createMut.mutate(v)}
-      />
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+        {addOpen && (
+          <TransactionDialog
+            mode="create"
+            title={numeroCommande ? `Versement — commande ${numeroCommande}` : "Versement commande"}
+            lockType="entree"
+            initial={{
+              type: "entree",
+              amount: String(reste),
+              description: numeroCommande ? `Versement commande ${numeroCommande}` : "Versement commande",
+            }}
+            submitting={createMut.isPending}
+            canSelectAgent={false}
+            agents={[]}
+            onSubmit={async (input) => {
+              await createMut.mutateAsync({
+                amount: input.amount,
+                date: new Date().toISOString().slice(0, 10),
+                note: input.description ?? null,
+              });
+            }}
+          />
+        )}
+      </Dialog>
+
+      {versementReceipt && (
+        <ReceiptDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) setVersementReceipt(null);
+          }}
+          title="Reçu entrée"
+          commandeId={null}
+          numeroCommande={numeroCommande ?? null}
+          clientName={null}
+          telephone={null}
+          total={versementReceipt.amount}
+          verse={versementReceipt.amount}
+          reste={0}
+          dateCreation={new Date().toISOString()}
+          salesAgentName={(user?.user_metadata?.full_name as string | undefined) ?? null}
+          transaction={{
+            type: "entree",
+            description:
+              versementReceipt.note ??
+              (numeroCommande ? `Versement commande ${numeroCommande}` : "Versement commande"),
+            amount: versementReceipt.amount,
+          }}
+          autoPrint={!versementPrintBlocked}
+          onPrintBlocked={() => setVersementPrintBlocked(true)}
+        />
+      )}
 
       <CommandeVersementDialog
         open={!!editTarget}
@@ -436,6 +543,15 @@ export function CommandePaiementBlock({
         }
         isPending={payMut.isPending}
         onSubmit={(v) => payMut.mutate(v)}
+      />
+
+      <CommandeCorrectionPaiementDialog
+        open={correctionOpen}
+        onOpenChange={setCorrectionOpen}
+        reste={reste}
+        defaultDate={dateLivraison ? dateLivraison.slice(0, 10) : null}
+        isPending={correctionMut.isPending}
+        onSubmit={(v) => correctionMut.mutate(v)}
       />
     </>
   );

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireNotFrozen } from "@/integrations/supabase/freeze-middleware";
 
 async function assertAdmin(sb: any, userId: string) {
   const { data, error } = await sb
@@ -21,11 +22,14 @@ export type BackupSettings = {
   monthly_enabled: boolean;
   monthly_day: number;
   on_caisse_close: boolean;
+  on_caisse_open: boolean;
   email_enabled: boolean;
   email_recipients: string[];
   drive_enabled: boolean;
   drive_folder_id: string | null;
   formats: string[];
+  resend_api_key: string | null;
+  resend_from: string | null;
   updated_at: string | null;
 };
 
@@ -37,11 +41,14 @@ const DEFAULTS: BackupSettings = {
   monthly_enabled: false,
   monthly_day: 1,
   on_caisse_close: false,
+  on_caisse_open: false,
   email_enabled: false,
   email_recipients: [],
   drive_enabled: false,
   drive_folder_id: null,
   formats: ["json", "sql"],
+  resend_api_key: null,
+  resend_from: null,
   updated_at: null,
 };
 
@@ -84,11 +91,14 @@ export const getBackupSettings = createServerFn({ method: "GET" })
       monthly_enabled: !!data.monthly_enabled,
       monthly_day: data.monthly_day ?? 1,
       on_caisse_close: !!data.on_caisse_close,
+      on_caisse_open: !!data.on_caisse_open,
       email_enabled: !!data.email_enabled,
       email_recipients: Array.isArray(data.email_recipients) ? data.email_recipients : [],
       drive_enabled: !!data.drive_enabled,
       drive_folder_id: data.drive_folder_id ?? null,
       formats: Array.isArray(data.formats) && data.formats.length ? data.formats : ["json", "sql"],
+      resend_api_key: data.resend_api_key ?? null,
+      resend_from: data.resend_from ?? null,
       updated_at: data.updated_at ?? null,
     };
   });
@@ -101,15 +111,18 @@ const SettingsInput = z.object({
   monthly_enabled: z.boolean(),
   monthly_day: z.number().int().min(1).max(28),
   on_caisse_close: z.boolean(),
+  on_caisse_open: z.boolean(),
   email_enabled: z.boolean(),
   email_recipients: z.array(z.string().email()).max(20),
   drive_enabled: z.boolean(),
   drive_folder_id: z.string().nullable(),
   formats: z.array(z.enum(["json", "sql"])).min(1),
+  resend_api_key: z.string().trim().max(200).nullable(),
+  resend_from: z.string().trim().max(200).nullable(),
 });
 
 export const saveBackupSettings = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireNotFrozen])
   .inputValidator((input) => SettingsInput.parse(input))
   .handler(async ({ data, context }) => {
     const sb = context.supabase as any;
@@ -129,7 +142,7 @@ export const saveBackupSettings = createServerFn({ method: "POST" })
   });
 
 export const runBackupNow = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireNotFrozen])
   .inputValidator((input) =>
     z
       .object({
@@ -169,4 +182,30 @@ export const listBackupRuns = createServerFn({ method: "GET" })
       .limit(20);
     if (error) throw new Error(error.message);
     return (data ?? []) as BackupRunRow[];
+  });
+
+export type BackupTickLog = {
+  id: string;
+  triggered_at: string;
+  status: string;
+  message: string | null;
+};
+
+/** Journaux du planificateur (cron) pour le job backup-tick. */
+export const listBackupTickLogs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<BackupTickLog[]> => {
+    const sb = context.supabase as any;
+    await assertAdmin(sb, context.userId);
+    const { data, error } = await sb
+      .from("addon_schedule_logs")
+      .select("id, triggered_at, status, message")
+      .eq("job_name", "backup-tick")
+      .order("triggered_at", { ascending: false })
+      .limit(20);
+    if (error) {
+      if ((error as any).code === "42P01") return [];
+      throw new Error(error.message);
+    }
+    return (data ?? []) as BackupTickLog[];
   });

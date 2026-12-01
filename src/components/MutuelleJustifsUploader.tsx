@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
-import { Paperclip, X, ImageIcon } from "lucide-react";
+import { Paperclip, X, ImageIcon, Camera } from "lucide-react";
+import { compressImage } from "@/lib/image-compress";
+
 
 const MAX_SIZE = 5 * 1024 * 1024;
 const ALLOWED = ["image/jpeg", "image/png", "image/jpg"];
@@ -24,6 +26,7 @@ export function MutuelleJustifsUploader({
   onChange: (files: File[]) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -80,6 +83,27 @@ export function MutuelleJustifsUploader({
           className="hidden"
           onChange={(e) => {
             addFiles(Array.from(e.target.files ?? []));
+            e.target.value = "";
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => cameraRef.current?.click()}
+          className="mt-1 inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2 py-1 text-xs font-medium hover:bg-muted sm:hidden"
+        >
+          <Camera className="h-3.5 w-3.5" />
+          Prendre une photo
+        </button>
+        <input
+          ref={cameraRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="hidden"
+          onChange={async (e) => {
+            const files = Array.from(e.target.files ?? []);
+            const compressed = await Promise.all(files.map((f) => compressImage(f)));
+            addFiles(compressed);
             e.target.value = "";
           }}
         />

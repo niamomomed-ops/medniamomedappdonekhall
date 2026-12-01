@@ -11,34 +11,67 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SuzanRouteImport } from './routes/suzan'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as MedjabusRouteImport } from './routes/medjabus'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DashboardTransactionsRouteImport } from './routes/dashboard.transactions'
+import { Route as DashboardRendezVousRouteImport } from './routes/dashboard.rendez-vous'
+import { Route as DashboardRechercheCorrectionRouteImport } from './routes/dashboard.recherche-correction'
 import { Route as DashboardParametresRouteImport } from './routes/dashboard.parametres'
 import { Route as DashboardMutuellesRouteImport } from './routes/dashboard.mutuelles'
+import { Route as DashboardMonCompteRouteImport } from './routes/dashboard.mon-compte'
 import { Route as DashboardMesStatsRouteImport } from './routes/dashboard.mes-stats'
 import { Route as DashboardFournisseursRouteImport } from './routes/dashboard.fournisseurs'
 import { Route as DashboardDettesRouteImport } from './routes/dashboard.dettes'
 import { Route as DashboardCommandesRouteImport } from './routes/dashboard.commandes'
 import { Route as DashboardClientsRouteImport } from './routes/dashboard.clients'
+import { Route as DashboardCartesRouteImport } from './routes/dashboard.cartes'
+import { Route as DashboardCampagnesRouteImport } from './routes/dashboard.campagnes'
 import { Route as DashboardCaissesRouteImport } from './routes/dashboard.caisses'
 import { Route as DashboardAgentVenteRouteImport } from './routes/dashboard.agent-vente'
 import { Route as DashboardAgentMontageRouteImport } from './routes/dashboard.agent-montage'
 import { Route as DashboardAdminRouteImport } from './routes/dashboard.admin'
+import { Route as DashboardParametresIndexRouteImport } from './routes/dashboard.parametres.index'
 import { Route as DashboardMutuellesIndexRouteImport } from './routes/dashboard.mutuelles.index'
 import { Route as DashboardCommandesIndexRouteImport } from './routes/dashboard.commandes.index'
 import { Route as DashboardClientsIndexRouteImport } from './routes/dashboard.clients.index'
+import { Route as DashboardCampagnesIndexRouteImport } from './routes/dashboard.campagnes.index'
 import { Route as DashboardCaissesIndexRouteImport } from './routes/dashboard.caisses.index'
 import { Route as DashboardAdminIndexRouteImport } from './routes/dashboard.admin.index'
+import { Route as DashboardParametresSauvegardesRouteImport } from './routes/dashboard.parametres.sauvegardes'
+import { Route as DashboardParametresRestaurerRouteImport } from './routes/dashboard.parametres.restaurer'
+import { Route as DashboardParametresReinitialiserRouteImport } from './routes/dashboard.parametres.reinitialiser'
+import { Route as DashboardParametresProfilsSocietesRouteImport } from './routes/dashboard.parametres.profils-societes'
+import { Route as DashboardParametresJournalConnexionsRouteImport } from './routes/dashboard.parametres.journal-connexions'
+import { Route as DashboardParametresImpressionRouteImport } from './routes/dashboard.parametres.impression'
+import { Route as DashboardParametresEntrepriseRouteImport } from './routes/dashboard.parametres.entreprise'
+import { Route as DashboardParametresAddonsRouteImport } from './routes/dashboard.parametres.addons'
 import { Route as DashboardMutuellesNewRouteImport } from './routes/dashboard.mutuelles.new'
 import { Route as DashboardMutuellesIdRouteImport } from './routes/dashboard.mutuelles.$id'
 import { Route as DashboardCommandesNewRouteImport } from './routes/dashboard.commandes.new'
+import { Route as DashboardCommandesGroupRouteImport } from './routes/dashboard.commandes.group'
+import { Route as DashboardCommandesAncienneRouteImport } from './routes/dashboard.commandes.ancienne'
 import { Route as DashboardCommandesIdRouteImport } from './routes/dashboard.commandes.$id'
-import { Route as DashboardClientsIdRouteImport } from './routes/dashboard.clients.$id'
+import { Route as DashboardClientsNouveauRouteImport } from './routes/dashboard.clients.nouveau'
+import { Route as DashboardCampagnesIdRouteImport } from './routes/dashboard.campagnes.$id'
 import { Route as DashboardCaissesIdRouteImport } from './routes/dashboard.caisses.$id'
+import { Route as DashboardAdminStatistiquesRouteImport } from './routes/dashboard.admin.statistiques'
 import { Route as DashboardAdminPersonnelRouteImport } from './routes/dashboard.admin.personnel'
+import { Route as DashboardAdminCommandesStatsRouteImport } from './routes/dashboard.admin.commandes-stats'
+import { Route as ApiBackupStaticRouteImport } from './routes/api/backup/static'
+import { Route as DashboardClientsIdIndexRouteImport } from './routes/dashboard.clients.$id.index'
+import { Route as DashboardParametresSauvegardesStaticRouteImport } from './routes/dashboard.parametres.sauvegardes.static'
+import { Route as DashboardCommandesCarteIdRouteImport } from './routes/dashboard.commandes.carte.$id'
+import { Route as DashboardClientsIdModifierRouteImport } from './routes/dashboard.clients.$id.modifier'
+import { Route as DashboardCampagnesNouveauPatientIdRouteImport } from './routes/dashboard.campagnes.nouveau-patient.$id'
+import { Route as DashboardAdminPersonnelIdRouteImport } from './routes/dashboard.admin.personnel.$id'
 import { Route as ApiPublicHooksRunScheduledBackupRouteImport } from './routes/api/public/hooks/run-scheduled-backup'
+import { Route as ApiPublicHooksBackupTickRouteImport } from './routes/api/public/hooks/backup-tick'
+import { Route as ApiPublicHooksAutoOpenCaissesRouteImport } from './routes/api/public/hooks/auto-open-caisses'
 import { Route as ApiPublicHooksAutoCloseCaissesRouteImport } from './routes/api/public/hooks/auto-close-caisses'
+import { Route as ApiPublicHooksApplyAddonSchedulesRouteImport } from './routes/api/public/hooks/apply-addon-schedules'
+import { Route as DashboardClientsIdCorrectionsNouvelleRouteImport } from './routes/dashboard.clients.$id.corrections.nouvelle'
+import { Route as DashboardClientsIdCorrectionsPrescriptionIdModifierRouteImport } from './routes/dashboard.clients.$id.corrections.$prescriptionId.modifier'
 
 const SuzanRoute = SuzanRouteImport.update({
   id: '/suzan',
@@ -48,6 +81,11 @@ const SuzanRoute = SuzanRouteImport.update({
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MedjabusRoute = MedjabusRouteImport.update({
+  id: '/medjabus',
+  path: '/medjabus',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -65,6 +103,17 @@ const DashboardTransactionsRoute = DashboardTransactionsRouteImport.update({
   path: '/dashboard/transactions',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DashboardRendezVousRoute = DashboardRendezVousRouteImport.update({
+  id: '/dashboard/rendez-vous',
+  path: '/dashboard/rendez-vous',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardRechercheCorrectionRoute =
+  DashboardRechercheCorrectionRouteImport.update({
+    id: '/dashboard/recherche-correction',
+    path: '/dashboard/recherche-correction',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const DashboardParametresRoute = DashboardParametresRouteImport.update({
   id: '/dashboard/parametres',
   path: '/dashboard/parametres',
@@ -73,6 +122,11 @@ const DashboardParametresRoute = DashboardParametresRouteImport.update({
 const DashboardMutuellesRoute = DashboardMutuellesRouteImport.update({
   id: '/dashboard/mutuelles',
   path: '/dashboard/mutuelles',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardMonCompteRoute = DashboardMonCompteRouteImport.update({
+  id: '/dashboard/mon-compte',
+  path: '/dashboard/mon-compte',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardMesStatsRoute = DashboardMesStatsRouteImport.update({
@@ -100,6 +154,16 @@ const DashboardClientsRoute = DashboardClientsRouteImport.update({
   path: '/dashboard/clients',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DashboardCartesRoute = DashboardCartesRouteImport.update({
+  id: '/dashboard/cartes',
+  path: '/dashboard/cartes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardCampagnesRoute = DashboardCampagnesRouteImport.update({
+  id: '/dashboard/campagnes',
+  path: '/dashboard/campagnes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DashboardCaissesRoute = DashboardCaissesRouteImport.update({
   id: '/dashboard/caisses',
   path: '/dashboard/caisses',
@@ -120,6 +184,12 @@ const DashboardAdminRoute = DashboardAdminRouteImport.update({
   path: '/dashboard/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DashboardParametresIndexRoute =
+  DashboardParametresIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => DashboardParametresRoute,
+  } as any)
 const DashboardMutuellesIndexRoute = DashboardMutuellesIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -135,6 +205,11 @@ const DashboardClientsIndexRoute = DashboardClientsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => DashboardClientsRoute,
 } as any)
+const DashboardCampagnesIndexRoute = DashboardCampagnesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DashboardCampagnesRoute,
+} as any)
 const DashboardCaissesIndexRoute = DashboardCaissesIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -145,6 +220,54 @@ const DashboardAdminIndexRoute = DashboardAdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => DashboardAdminRoute,
 } as any)
+const DashboardParametresSauvegardesRoute =
+  DashboardParametresSauvegardesRouteImport.update({
+    id: '/sauvegardes',
+    path: '/sauvegardes',
+    getParentRoute: () => DashboardParametresRoute,
+  } as any)
+const DashboardParametresRestaurerRoute =
+  DashboardParametresRestaurerRouteImport.update({
+    id: '/restaurer',
+    path: '/restaurer',
+    getParentRoute: () => DashboardParametresRoute,
+  } as any)
+const DashboardParametresReinitialiserRoute =
+  DashboardParametresReinitialiserRouteImport.update({
+    id: '/reinitialiser',
+    path: '/reinitialiser',
+    getParentRoute: () => DashboardParametresRoute,
+  } as any)
+const DashboardParametresProfilsSocietesRoute =
+  DashboardParametresProfilsSocietesRouteImport.update({
+    id: '/profils-societes',
+    path: '/profils-societes',
+    getParentRoute: () => DashboardParametresRoute,
+  } as any)
+const DashboardParametresJournalConnexionsRoute =
+  DashboardParametresJournalConnexionsRouteImport.update({
+    id: '/journal-connexions',
+    path: '/journal-connexions',
+    getParentRoute: () => DashboardParametresRoute,
+  } as any)
+const DashboardParametresImpressionRoute =
+  DashboardParametresImpressionRouteImport.update({
+    id: '/impression',
+    path: '/impression',
+    getParentRoute: () => DashboardParametresRoute,
+  } as any)
+const DashboardParametresEntrepriseRoute =
+  DashboardParametresEntrepriseRouteImport.update({
+    id: '/entreprise',
+    path: '/entreprise',
+    getParentRoute: () => DashboardParametresRoute,
+  } as any)
+const DashboardParametresAddonsRoute =
+  DashboardParametresAddonsRouteImport.update({
+    id: '/addons',
+    path: '/addons',
+    getParentRoute: () => DashboardParametresRoute,
+  } as any)
 const DashboardMutuellesNewRoute = DashboardMutuellesNewRouteImport.update({
   id: '/new',
   path: '/new',
@@ -160,30 +283,110 @@ const DashboardCommandesNewRoute = DashboardCommandesNewRouteImport.update({
   path: '/new',
   getParentRoute: () => DashboardCommandesRoute,
 } as any)
+const DashboardCommandesGroupRoute = DashboardCommandesGroupRouteImport.update({
+  id: '/group',
+  path: '/group',
+  getParentRoute: () => DashboardCommandesRoute,
+} as any)
+const DashboardCommandesAncienneRoute =
+  DashboardCommandesAncienneRouteImport.update({
+    id: '/ancienne',
+    path: '/ancienne',
+    getParentRoute: () => DashboardCommandesRoute,
+  } as any)
 const DashboardCommandesIdRoute = DashboardCommandesIdRouteImport.update({
   id: '/$id',
   path: '/$id',
   getParentRoute: () => DashboardCommandesRoute,
 } as any)
-const DashboardClientsIdRoute = DashboardClientsIdRouteImport.update({
+const DashboardClientsNouveauRoute = DashboardClientsNouveauRouteImport.update({
+  id: '/nouveau',
+  path: '/nouveau',
+  getParentRoute: () => DashboardClientsRoute,
+} as any)
+const DashboardCampagnesIdRoute = DashboardCampagnesIdRouteImport.update({
   id: '/$id',
   path: '/$id',
-  getParentRoute: () => DashboardClientsRoute,
+  getParentRoute: () => DashboardCampagnesRoute,
 } as any)
 const DashboardCaissesIdRoute = DashboardCaissesIdRouteImport.update({
   id: '/$id',
   path: '/$id',
   getParentRoute: () => DashboardCaissesRoute,
 } as any)
+const DashboardAdminStatistiquesRoute =
+  DashboardAdminStatistiquesRouteImport.update({
+    id: '/statistiques',
+    path: '/statistiques',
+    getParentRoute: () => DashboardAdminRoute,
+  } as any)
 const DashboardAdminPersonnelRoute = DashboardAdminPersonnelRouteImport.update({
   id: '/personnel',
   path: '/personnel',
   getParentRoute: () => DashboardAdminRoute,
 } as any)
+const DashboardAdminCommandesStatsRoute =
+  DashboardAdminCommandesStatsRouteImport.update({
+    id: '/commandes-stats',
+    path: '/commandes-stats',
+    getParentRoute: () => DashboardAdminRoute,
+  } as any)
+const ApiBackupStaticRoute = ApiBackupStaticRouteImport.update({
+  id: '/api/backup/static',
+  path: '/api/backup/static',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardClientsIdIndexRoute = DashboardClientsIdIndexRouteImport.update({
+  id: '/$id/',
+  path: '/$id/',
+  getParentRoute: () => DashboardClientsRoute,
+} as any)
+const DashboardParametresSauvegardesStaticRoute =
+  DashboardParametresSauvegardesStaticRouteImport.update({
+    id: '/static',
+    path: '/static',
+    getParentRoute: () => DashboardParametresSauvegardesRoute,
+  } as any)
+const DashboardCommandesCarteIdRoute =
+  DashboardCommandesCarteIdRouteImport.update({
+    id: '/carte/$id',
+    path: '/carte/$id',
+    getParentRoute: () => DashboardCommandesRoute,
+  } as any)
+const DashboardClientsIdModifierRoute =
+  DashboardClientsIdModifierRouteImport.update({
+    id: '/$id/modifier',
+    path: '/$id/modifier',
+    getParentRoute: () => DashboardClientsRoute,
+  } as any)
+const DashboardCampagnesNouveauPatientIdRoute =
+  DashboardCampagnesNouveauPatientIdRouteImport.update({
+    id: '/nouveau-patient/$id',
+    path: '/nouveau-patient/$id',
+    getParentRoute: () => DashboardCampagnesRoute,
+  } as any)
+const DashboardAdminPersonnelIdRoute =
+  DashboardAdminPersonnelIdRouteImport.update({
+    id: '/$id',
+    path: '/$id',
+    getParentRoute: () => DashboardAdminPersonnelRoute,
+  } as any)
 const ApiPublicHooksRunScheduledBackupRoute =
   ApiPublicHooksRunScheduledBackupRouteImport.update({
     id: '/api/public/hooks/run-scheduled-backup',
     path: '/api/public/hooks/run-scheduled-backup',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksBackupTickRoute =
+  ApiPublicHooksBackupTickRouteImport.update({
+    id: '/api/public/hooks/backup-tick',
+    path: '/api/public/hooks/backup-tick',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksAutoOpenCaissesRoute =
+  ApiPublicHooksAutoOpenCaissesRouteImport.update({
+    id: '/api/public/hooks/auto-open-caisses',
+    path: '/api/public/hooks/auto-open-caisses',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksAutoCloseCaissesRoute =
@@ -192,211 +395,433 @@ const ApiPublicHooksAutoCloseCaissesRoute =
     path: '/api/public/hooks/auto-close-caisses',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksApplyAddonSchedulesRoute =
+  ApiPublicHooksApplyAddonSchedulesRouteImport.update({
+    id: '/api/public/hooks/apply-addon-schedules',
+    path: '/api/public/hooks/apply-addon-schedules',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const DashboardClientsIdCorrectionsNouvelleRoute =
+  DashboardClientsIdCorrectionsNouvelleRouteImport.update({
+    id: '/$id/corrections/nouvelle',
+    path: '/$id/corrections/nouvelle',
+    getParentRoute: () => DashboardClientsRoute,
+  } as any)
+const DashboardClientsIdCorrectionsPrescriptionIdModifierRoute =
+  DashboardClientsIdCorrectionsPrescriptionIdModifierRouteImport.update({
+    id: '/$id/corrections/$prescriptionId/modifier',
+    path: '/$id/corrections/$prescriptionId/modifier',
+    getParentRoute: () => DashboardClientsRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/medjabus': typeof MedjabusRoute
   '/signup': typeof SignupRoute
   '/suzan': typeof SuzanRoute
   '/dashboard/admin': typeof DashboardAdminRouteWithChildren
   '/dashboard/agent-montage': typeof DashboardAgentMontageRoute
   '/dashboard/agent-vente': typeof DashboardAgentVenteRoute
   '/dashboard/caisses': typeof DashboardCaissesRouteWithChildren
+  '/dashboard/campagnes': typeof DashboardCampagnesRouteWithChildren
+  '/dashboard/cartes': typeof DashboardCartesRoute
   '/dashboard/clients': typeof DashboardClientsRouteWithChildren
   '/dashboard/commandes': typeof DashboardCommandesRouteWithChildren
   '/dashboard/dettes': typeof DashboardDettesRoute
   '/dashboard/fournisseurs': typeof DashboardFournisseursRoute
   '/dashboard/mes-stats': typeof DashboardMesStatsRoute
+  '/dashboard/mon-compte': typeof DashboardMonCompteRoute
   '/dashboard/mutuelles': typeof DashboardMutuellesRouteWithChildren
-  '/dashboard/parametres': typeof DashboardParametresRoute
+  '/dashboard/parametres': typeof DashboardParametresRouteWithChildren
+  '/dashboard/recherche-correction': typeof DashboardRechercheCorrectionRoute
+  '/dashboard/rendez-vous': typeof DashboardRendezVousRoute
   '/dashboard/transactions': typeof DashboardTransactionsRoute
-  '/dashboard/admin/personnel': typeof DashboardAdminPersonnelRoute
+  '/api/backup/static': typeof ApiBackupStaticRoute
+  '/dashboard/admin/commandes-stats': typeof DashboardAdminCommandesStatsRoute
+  '/dashboard/admin/personnel': typeof DashboardAdminPersonnelRouteWithChildren
+  '/dashboard/admin/statistiques': typeof DashboardAdminStatistiquesRoute
   '/dashboard/caisses/$id': typeof DashboardCaissesIdRoute
-  '/dashboard/clients/$id': typeof DashboardClientsIdRoute
+  '/dashboard/campagnes/$id': typeof DashboardCampagnesIdRoute
+  '/dashboard/clients/nouveau': typeof DashboardClientsNouveauRoute
   '/dashboard/commandes/$id': typeof DashboardCommandesIdRoute
+  '/dashboard/commandes/ancienne': typeof DashboardCommandesAncienneRoute
+  '/dashboard/commandes/group': typeof DashboardCommandesGroupRoute
   '/dashboard/commandes/new': typeof DashboardCommandesNewRoute
   '/dashboard/mutuelles/$id': typeof DashboardMutuellesIdRoute
   '/dashboard/mutuelles/new': typeof DashboardMutuellesNewRoute
+  '/dashboard/parametres/addons': typeof DashboardParametresAddonsRoute
+  '/dashboard/parametres/entreprise': typeof DashboardParametresEntrepriseRoute
+  '/dashboard/parametres/impression': typeof DashboardParametresImpressionRoute
+  '/dashboard/parametres/journal-connexions': typeof DashboardParametresJournalConnexionsRoute
+  '/dashboard/parametres/profils-societes': typeof DashboardParametresProfilsSocietesRoute
+  '/dashboard/parametres/reinitialiser': typeof DashboardParametresReinitialiserRoute
+  '/dashboard/parametres/restaurer': typeof DashboardParametresRestaurerRoute
+  '/dashboard/parametres/sauvegardes': typeof DashboardParametresSauvegardesRouteWithChildren
   '/dashboard/admin/': typeof DashboardAdminIndexRoute
   '/dashboard/caisses/': typeof DashboardCaissesIndexRoute
+  '/dashboard/campagnes/': typeof DashboardCampagnesIndexRoute
   '/dashboard/clients/': typeof DashboardClientsIndexRoute
   '/dashboard/commandes/': typeof DashboardCommandesIndexRoute
   '/dashboard/mutuelles/': typeof DashboardMutuellesIndexRoute
+  '/dashboard/parametres/': typeof DashboardParametresIndexRoute
+  '/api/public/hooks/apply-addon-schedules': typeof ApiPublicHooksApplyAddonSchedulesRoute
   '/api/public/hooks/auto-close-caisses': typeof ApiPublicHooksAutoCloseCaissesRoute
+  '/api/public/hooks/auto-open-caisses': typeof ApiPublicHooksAutoOpenCaissesRoute
+  '/api/public/hooks/backup-tick': typeof ApiPublicHooksBackupTickRoute
   '/api/public/hooks/run-scheduled-backup': typeof ApiPublicHooksRunScheduledBackupRoute
+  '/dashboard/admin/personnel/$id': typeof DashboardAdminPersonnelIdRoute
+  '/dashboard/campagnes/nouveau-patient/$id': typeof DashboardCampagnesNouveauPatientIdRoute
+  '/dashboard/clients/$id/modifier': typeof DashboardClientsIdModifierRoute
+  '/dashboard/commandes/carte/$id': typeof DashboardCommandesCarteIdRoute
+  '/dashboard/parametres/sauvegardes/static': typeof DashboardParametresSauvegardesStaticRoute
+  '/dashboard/clients/$id/': typeof DashboardClientsIdIndexRoute
+  '/dashboard/clients/$id/corrections/nouvelle': typeof DashboardClientsIdCorrectionsNouvelleRoute
+  '/dashboard/clients/$id/corrections/$prescriptionId/modifier': typeof DashboardClientsIdCorrectionsPrescriptionIdModifierRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/medjabus': typeof MedjabusRoute
   '/signup': typeof SignupRoute
   '/suzan': typeof SuzanRoute
   '/dashboard/agent-montage': typeof DashboardAgentMontageRoute
   '/dashboard/agent-vente': typeof DashboardAgentVenteRoute
+  '/dashboard/cartes': typeof DashboardCartesRoute
   '/dashboard/dettes': typeof DashboardDettesRoute
   '/dashboard/fournisseurs': typeof DashboardFournisseursRoute
   '/dashboard/mes-stats': typeof DashboardMesStatsRoute
-  '/dashboard/parametres': typeof DashboardParametresRoute
+  '/dashboard/mon-compte': typeof DashboardMonCompteRoute
+  '/dashboard/recherche-correction': typeof DashboardRechercheCorrectionRoute
+  '/dashboard/rendez-vous': typeof DashboardRendezVousRoute
   '/dashboard/transactions': typeof DashboardTransactionsRoute
-  '/dashboard/admin/personnel': typeof DashboardAdminPersonnelRoute
+  '/api/backup/static': typeof ApiBackupStaticRoute
+  '/dashboard/admin/commandes-stats': typeof DashboardAdminCommandesStatsRoute
+  '/dashboard/admin/personnel': typeof DashboardAdminPersonnelRouteWithChildren
+  '/dashboard/admin/statistiques': typeof DashboardAdminStatistiquesRoute
   '/dashboard/caisses/$id': typeof DashboardCaissesIdRoute
-  '/dashboard/clients/$id': typeof DashboardClientsIdRoute
+  '/dashboard/campagnes/$id': typeof DashboardCampagnesIdRoute
+  '/dashboard/clients/nouveau': typeof DashboardClientsNouveauRoute
   '/dashboard/commandes/$id': typeof DashboardCommandesIdRoute
+  '/dashboard/commandes/ancienne': typeof DashboardCommandesAncienneRoute
+  '/dashboard/commandes/group': typeof DashboardCommandesGroupRoute
   '/dashboard/commandes/new': typeof DashboardCommandesNewRoute
   '/dashboard/mutuelles/$id': typeof DashboardMutuellesIdRoute
   '/dashboard/mutuelles/new': typeof DashboardMutuellesNewRoute
+  '/dashboard/parametres/addons': typeof DashboardParametresAddonsRoute
+  '/dashboard/parametres/entreprise': typeof DashboardParametresEntrepriseRoute
+  '/dashboard/parametres/impression': typeof DashboardParametresImpressionRoute
+  '/dashboard/parametres/journal-connexions': typeof DashboardParametresJournalConnexionsRoute
+  '/dashboard/parametres/profils-societes': typeof DashboardParametresProfilsSocietesRoute
+  '/dashboard/parametres/reinitialiser': typeof DashboardParametresReinitialiserRoute
+  '/dashboard/parametres/restaurer': typeof DashboardParametresRestaurerRoute
+  '/dashboard/parametres/sauvegardes': typeof DashboardParametresSauvegardesRouteWithChildren
   '/dashboard/admin': typeof DashboardAdminIndexRoute
   '/dashboard/caisses': typeof DashboardCaissesIndexRoute
+  '/dashboard/campagnes': typeof DashboardCampagnesIndexRoute
   '/dashboard/clients': typeof DashboardClientsIndexRoute
   '/dashboard/commandes': typeof DashboardCommandesIndexRoute
   '/dashboard/mutuelles': typeof DashboardMutuellesIndexRoute
+  '/dashboard/parametres': typeof DashboardParametresIndexRoute
+  '/api/public/hooks/apply-addon-schedules': typeof ApiPublicHooksApplyAddonSchedulesRoute
   '/api/public/hooks/auto-close-caisses': typeof ApiPublicHooksAutoCloseCaissesRoute
+  '/api/public/hooks/auto-open-caisses': typeof ApiPublicHooksAutoOpenCaissesRoute
+  '/api/public/hooks/backup-tick': typeof ApiPublicHooksBackupTickRoute
   '/api/public/hooks/run-scheduled-backup': typeof ApiPublicHooksRunScheduledBackupRoute
+  '/dashboard/admin/personnel/$id': typeof DashboardAdminPersonnelIdRoute
+  '/dashboard/campagnes/nouveau-patient/$id': typeof DashboardCampagnesNouveauPatientIdRoute
+  '/dashboard/clients/$id/modifier': typeof DashboardClientsIdModifierRoute
+  '/dashboard/commandes/carte/$id': typeof DashboardCommandesCarteIdRoute
+  '/dashboard/parametres/sauvegardes/static': typeof DashboardParametresSauvegardesStaticRoute
+  '/dashboard/clients/$id': typeof DashboardClientsIdIndexRoute
+  '/dashboard/clients/$id/corrections/nouvelle': typeof DashboardClientsIdCorrectionsNouvelleRoute
+  '/dashboard/clients/$id/corrections/$prescriptionId/modifier': typeof DashboardClientsIdCorrectionsPrescriptionIdModifierRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/medjabus': typeof MedjabusRoute
   '/signup': typeof SignupRoute
   '/suzan': typeof SuzanRoute
   '/dashboard/admin': typeof DashboardAdminRouteWithChildren
   '/dashboard/agent-montage': typeof DashboardAgentMontageRoute
   '/dashboard/agent-vente': typeof DashboardAgentVenteRoute
   '/dashboard/caisses': typeof DashboardCaissesRouteWithChildren
+  '/dashboard/campagnes': typeof DashboardCampagnesRouteWithChildren
+  '/dashboard/cartes': typeof DashboardCartesRoute
   '/dashboard/clients': typeof DashboardClientsRouteWithChildren
   '/dashboard/commandes': typeof DashboardCommandesRouteWithChildren
   '/dashboard/dettes': typeof DashboardDettesRoute
   '/dashboard/fournisseurs': typeof DashboardFournisseursRoute
   '/dashboard/mes-stats': typeof DashboardMesStatsRoute
+  '/dashboard/mon-compte': typeof DashboardMonCompteRoute
   '/dashboard/mutuelles': typeof DashboardMutuellesRouteWithChildren
-  '/dashboard/parametres': typeof DashboardParametresRoute
+  '/dashboard/parametres': typeof DashboardParametresRouteWithChildren
+  '/dashboard/recherche-correction': typeof DashboardRechercheCorrectionRoute
+  '/dashboard/rendez-vous': typeof DashboardRendezVousRoute
   '/dashboard/transactions': typeof DashboardTransactionsRoute
-  '/dashboard/admin/personnel': typeof DashboardAdminPersonnelRoute
+  '/api/backup/static': typeof ApiBackupStaticRoute
+  '/dashboard/admin/commandes-stats': typeof DashboardAdminCommandesStatsRoute
+  '/dashboard/admin/personnel': typeof DashboardAdminPersonnelRouteWithChildren
+  '/dashboard/admin/statistiques': typeof DashboardAdminStatistiquesRoute
   '/dashboard/caisses/$id': typeof DashboardCaissesIdRoute
-  '/dashboard/clients/$id': typeof DashboardClientsIdRoute
+  '/dashboard/campagnes/$id': typeof DashboardCampagnesIdRoute
+  '/dashboard/clients/nouveau': typeof DashboardClientsNouveauRoute
   '/dashboard/commandes/$id': typeof DashboardCommandesIdRoute
+  '/dashboard/commandes/ancienne': typeof DashboardCommandesAncienneRoute
+  '/dashboard/commandes/group': typeof DashboardCommandesGroupRoute
   '/dashboard/commandes/new': typeof DashboardCommandesNewRoute
   '/dashboard/mutuelles/$id': typeof DashboardMutuellesIdRoute
   '/dashboard/mutuelles/new': typeof DashboardMutuellesNewRoute
+  '/dashboard/parametres/addons': typeof DashboardParametresAddonsRoute
+  '/dashboard/parametres/entreprise': typeof DashboardParametresEntrepriseRoute
+  '/dashboard/parametres/impression': typeof DashboardParametresImpressionRoute
+  '/dashboard/parametres/journal-connexions': typeof DashboardParametresJournalConnexionsRoute
+  '/dashboard/parametres/profils-societes': typeof DashboardParametresProfilsSocietesRoute
+  '/dashboard/parametres/reinitialiser': typeof DashboardParametresReinitialiserRoute
+  '/dashboard/parametres/restaurer': typeof DashboardParametresRestaurerRoute
+  '/dashboard/parametres/sauvegardes': typeof DashboardParametresSauvegardesRouteWithChildren
   '/dashboard/admin/': typeof DashboardAdminIndexRoute
   '/dashboard/caisses/': typeof DashboardCaissesIndexRoute
+  '/dashboard/campagnes/': typeof DashboardCampagnesIndexRoute
   '/dashboard/clients/': typeof DashboardClientsIndexRoute
   '/dashboard/commandes/': typeof DashboardCommandesIndexRoute
   '/dashboard/mutuelles/': typeof DashboardMutuellesIndexRoute
+  '/dashboard/parametres/': typeof DashboardParametresIndexRoute
+  '/api/public/hooks/apply-addon-schedules': typeof ApiPublicHooksApplyAddonSchedulesRoute
   '/api/public/hooks/auto-close-caisses': typeof ApiPublicHooksAutoCloseCaissesRoute
+  '/api/public/hooks/auto-open-caisses': typeof ApiPublicHooksAutoOpenCaissesRoute
+  '/api/public/hooks/backup-tick': typeof ApiPublicHooksBackupTickRoute
   '/api/public/hooks/run-scheduled-backup': typeof ApiPublicHooksRunScheduledBackupRoute
+  '/dashboard/admin/personnel/$id': typeof DashboardAdminPersonnelIdRoute
+  '/dashboard/campagnes/nouveau-patient/$id': typeof DashboardCampagnesNouveauPatientIdRoute
+  '/dashboard/clients/$id/modifier': typeof DashboardClientsIdModifierRoute
+  '/dashboard/commandes/carte/$id': typeof DashboardCommandesCarteIdRoute
+  '/dashboard/parametres/sauvegardes/static': typeof DashboardParametresSauvegardesStaticRoute
+  '/dashboard/clients/$id/': typeof DashboardClientsIdIndexRoute
+  '/dashboard/clients/$id/corrections/nouvelle': typeof DashboardClientsIdCorrectionsNouvelleRoute
+  '/dashboard/clients/$id/corrections/$prescriptionId/modifier': typeof DashboardClientsIdCorrectionsPrescriptionIdModifierRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/login'
+    | '/medjabus'
     | '/signup'
     | '/suzan'
     | '/dashboard/admin'
     | '/dashboard/agent-montage'
     | '/dashboard/agent-vente'
     | '/dashboard/caisses'
+    | '/dashboard/campagnes'
+    | '/dashboard/cartes'
     | '/dashboard/clients'
     | '/dashboard/commandes'
     | '/dashboard/dettes'
     | '/dashboard/fournisseurs'
     | '/dashboard/mes-stats'
+    | '/dashboard/mon-compte'
     | '/dashboard/mutuelles'
     | '/dashboard/parametres'
+    | '/dashboard/recherche-correction'
+    | '/dashboard/rendez-vous'
     | '/dashboard/transactions'
+    | '/api/backup/static'
+    | '/dashboard/admin/commandes-stats'
     | '/dashboard/admin/personnel'
+    | '/dashboard/admin/statistiques'
     | '/dashboard/caisses/$id'
-    | '/dashboard/clients/$id'
+    | '/dashboard/campagnes/$id'
+    | '/dashboard/clients/nouveau'
     | '/dashboard/commandes/$id'
+    | '/dashboard/commandes/ancienne'
+    | '/dashboard/commandes/group'
     | '/dashboard/commandes/new'
     | '/dashboard/mutuelles/$id'
     | '/dashboard/mutuelles/new'
+    | '/dashboard/parametres/addons'
+    | '/dashboard/parametres/entreprise'
+    | '/dashboard/parametres/impression'
+    | '/dashboard/parametres/journal-connexions'
+    | '/dashboard/parametres/profils-societes'
+    | '/dashboard/parametres/reinitialiser'
+    | '/dashboard/parametres/restaurer'
+    | '/dashboard/parametres/sauvegardes'
     | '/dashboard/admin/'
     | '/dashboard/caisses/'
+    | '/dashboard/campagnes/'
     | '/dashboard/clients/'
     | '/dashboard/commandes/'
     | '/dashboard/mutuelles/'
+    | '/dashboard/parametres/'
+    | '/api/public/hooks/apply-addon-schedules'
     | '/api/public/hooks/auto-close-caisses'
+    | '/api/public/hooks/auto-open-caisses'
+    | '/api/public/hooks/backup-tick'
     | '/api/public/hooks/run-scheduled-backup'
+    | '/dashboard/admin/personnel/$id'
+    | '/dashboard/campagnes/nouveau-patient/$id'
+    | '/dashboard/clients/$id/modifier'
+    | '/dashboard/commandes/carte/$id'
+    | '/dashboard/parametres/sauvegardes/static'
+    | '/dashboard/clients/$id/'
+    | '/dashboard/clients/$id/corrections/nouvelle'
+    | '/dashboard/clients/$id/corrections/$prescriptionId/modifier'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/login'
+    | '/medjabus'
     | '/signup'
     | '/suzan'
     | '/dashboard/agent-montage'
     | '/dashboard/agent-vente'
+    | '/dashboard/cartes'
     | '/dashboard/dettes'
     | '/dashboard/fournisseurs'
     | '/dashboard/mes-stats'
-    | '/dashboard/parametres'
+    | '/dashboard/mon-compte'
+    | '/dashboard/recherche-correction'
+    | '/dashboard/rendez-vous'
     | '/dashboard/transactions'
+    | '/api/backup/static'
+    | '/dashboard/admin/commandes-stats'
     | '/dashboard/admin/personnel'
+    | '/dashboard/admin/statistiques'
     | '/dashboard/caisses/$id'
-    | '/dashboard/clients/$id'
+    | '/dashboard/campagnes/$id'
+    | '/dashboard/clients/nouveau'
     | '/dashboard/commandes/$id'
+    | '/dashboard/commandes/ancienne'
+    | '/dashboard/commandes/group'
     | '/dashboard/commandes/new'
     | '/dashboard/mutuelles/$id'
     | '/dashboard/mutuelles/new'
+    | '/dashboard/parametres/addons'
+    | '/dashboard/parametres/entreprise'
+    | '/dashboard/parametres/impression'
+    | '/dashboard/parametres/journal-connexions'
+    | '/dashboard/parametres/profils-societes'
+    | '/dashboard/parametres/reinitialiser'
+    | '/dashboard/parametres/restaurer'
+    | '/dashboard/parametres/sauvegardes'
     | '/dashboard/admin'
     | '/dashboard/caisses'
+    | '/dashboard/campagnes'
     | '/dashboard/clients'
     | '/dashboard/commandes'
     | '/dashboard/mutuelles'
+    | '/dashboard/parametres'
+    | '/api/public/hooks/apply-addon-schedules'
     | '/api/public/hooks/auto-close-caisses'
+    | '/api/public/hooks/auto-open-caisses'
+    | '/api/public/hooks/backup-tick'
     | '/api/public/hooks/run-scheduled-backup'
+    | '/dashboard/admin/personnel/$id'
+    | '/dashboard/campagnes/nouveau-patient/$id'
+    | '/dashboard/clients/$id/modifier'
+    | '/dashboard/commandes/carte/$id'
+    | '/dashboard/parametres/sauvegardes/static'
+    | '/dashboard/clients/$id'
+    | '/dashboard/clients/$id/corrections/nouvelle'
+    | '/dashboard/clients/$id/corrections/$prescriptionId/modifier'
   id:
     | '__root__'
     | '/'
     | '/login'
+    | '/medjabus'
     | '/signup'
     | '/suzan'
     | '/dashboard/admin'
     | '/dashboard/agent-montage'
     | '/dashboard/agent-vente'
     | '/dashboard/caisses'
+    | '/dashboard/campagnes'
+    | '/dashboard/cartes'
     | '/dashboard/clients'
     | '/dashboard/commandes'
     | '/dashboard/dettes'
     | '/dashboard/fournisseurs'
     | '/dashboard/mes-stats'
+    | '/dashboard/mon-compte'
     | '/dashboard/mutuelles'
     | '/dashboard/parametres'
+    | '/dashboard/recherche-correction'
+    | '/dashboard/rendez-vous'
     | '/dashboard/transactions'
+    | '/api/backup/static'
+    | '/dashboard/admin/commandes-stats'
     | '/dashboard/admin/personnel'
+    | '/dashboard/admin/statistiques'
     | '/dashboard/caisses/$id'
-    | '/dashboard/clients/$id'
+    | '/dashboard/campagnes/$id'
+    | '/dashboard/clients/nouveau'
     | '/dashboard/commandes/$id'
+    | '/dashboard/commandes/ancienne'
+    | '/dashboard/commandes/group'
     | '/dashboard/commandes/new'
     | '/dashboard/mutuelles/$id'
     | '/dashboard/mutuelles/new'
+    | '/dashboard/parametres/addons'
+    | '/dashboard/parametres/entreprise'
+    | '/dashboard/parametres/impression'
+    | '/dashboard/parametres/journal-connexions'
+    | '/dashboard/parametres/profils-societes'
+    | '/dashboard/parametres/reinitialiser'
+    | '/dashboard/parametres/restaurer'
+    | '/dashboard/parametres/sauvegardes'
     | '/dashboard/admin/'
     | '/dashboard/caisses/'
+    | '/dashboard/campagnes/'
     | '/dashboard/clients/'
     | '/dashboard/commandes/'
     | '/dashboard/mutuelles/'
+    | '/dashboard/parametres/'
+    | '/api/public/hooks/apply-addon-schedules'
     | '/api/public/hooks/auto-close-caisses'
+    | '/api/public/hooks/auto-open-caisses'
+    | '/api/public/hooks/backup-tick'
     | '/api/public/hooks/run-scheduled-backup'
+    | '/dashboard/admin/personnel/$id'
+    | '/dashboard/campagnes/nouveau-patient/$id'
+    | '/dashboard/clients/$id/modifier'
+    | '/dashboard/commandes/carte/$id'
+    | '/dashboard/parametres/sauvegardes/static'
+    | '/dashboard/clients/$id/'
+    | '/dashboard/clients/$id/corrections/nouvelle'
+    | '/dashboard/clients/$id/corrections/$prescriptionId/modifier'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   LoginRoute: typeof LoginRoute
+  MedjabusRoute: typeof MedjabusRoute
   SignupRoute: typeof SignupRoute
   SuzanRoute: typeof SuzanRoute
   DashboardAdminRoute: typeof DashboardAdminRouteWithChildren
   DashboardAgentMontageRoute: typeof DashboardAgentMontageRoute
   DashboardAgentVenteRoute: typeof DashboardAgentVenteRoute
   DashboardCaissesRoute: typeof DashboardCaissesRouteWithChildren
+  DashboardCampagnesRoute: typeof DashboardCampagnesRouteWithChildren
+  DashboardCartesRoute: typeof DashboardCartesRoute
   DashboardClientsRoute: typeof DashboardClientsRouteWithChildren
   DashboardCommandesRoute: typeof DashboardCommandesRouteWithChildren
   DashboardDettesRoute: typeof DashboardDettesRoute
   DashboardFournisseursRoute: typeof DashboardFournisseursRoute
   DashboardMesStatsRoute: typeof DashboardMesStatsRoute
+  DashboardMonCompteRoute: typeof DashboardMonCompteRoute
   DashboardMutuellesRoute: typeof DashboardMutuellesRouteWithChildren
-  DashboardParametresRoute: typeof DashboardParametresRoute
+  DashboardParametresRoute: typeof DashboardParametresRouteWithChildren
+  DashboardRechercheCorrectionRoute: typeof DashboardRechercheCorrectionRoute
+  DashboardRendezVousRoute: typeof DashboardRendezVousRoute
   DashboardTransactionsRoute: typeof DashboardTransactionsRoute
+  ApiBackupStaticRoute: typeof ApiBackupStaticRoute
+  ApiPublicHooksApplyAddonSchedulesRoute: typeof ApiPublicHooksApplyAddonSchedulesRoute
   ApiPublicHooksAutoCloseCaissesRoute: typeof ApiPublicHooksAutoCloseCaissesRoute
+  ApiPublicHooksAutoOpenCaissesRoute: typeof ApiPublicHooksAutoOpenCaissesRoute
+  ApiPublicHooksBackupTickRoute: typeof ApiPublicHooksBackupTickRoute
   ApiPublicHooksRunScheduledBackupRoute: typeof ApiPublicHooksRunScheduledBackupRoute
 }
 
@@ -414,6 +839,13 @@ declare module '@tanstack/react-router' {
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/medjabus': {
+      id: '/medjabus'
+      path: '/medjabus'
+      fullPath: '/medjabus'
+      preLoaderRoute: typeof MedjabusRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -437,6 +869,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardTransactionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dashboard/rendez-vous': {
+      id: '/dashboard/rendez-vous'
+      path: '/dashboard/rendez-vous'
+      fullPath: '/dashboard/rendez-vous'
+      preLoaderRoute: typeof DashboardRendezVousRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard/recherche-correction': {
+      id: '/dashboard/recherche-correction'
+      path: '/dashboard/recherche-correction'
+      fullPath: '/dashboard/recherche-correction'
+      preLoaderRoute: typeof DashboardRechercheCorrectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dashboard/parametres': {
       id: '/dashboard/parametres'
       path: '/dashboard/parametres'
@@ -449,6 +895,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard/mutuelles'
       fullPath: '/dashboard/mutuelles'
       preLoaderRoute: typeof DashboardMutuellesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard/mon-compte': {
+      id: '/dashboard/mon-compte'
+      path: '/dashboard/mon-compte'
+      fullPath: '/dashboard/mon-compte'
+      preLoaderRoute: typeof DashboardMonCompteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard/mes-stats': {
@@ -486,6 +939,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardClientsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dashboard/cartes': {
+      id: '/dashboard/cartes'
+      path: '/dashboard/cartes'
+      fullPath: '/dashboard/cartes'
+      preLoaderRoute: typeof DashboardCartesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard/campagnes': {
+      id: '/dashboard/campagnes'
+      path: '/dashboard/campagnes'
+      fullPath: '/dashboard/campagnes'
+      preLoaderRoute: typeof DashboardCampagnesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dashboard/caisses': {
       id: '/dashboard/caisses'
       path: '/dashboard/caisses'
@@ -514,6 +981,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardAdminRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dashboard/parametres/': {
+      id: '/dashboard/parametres/'
+      path: '/'
+      fullPath: '/dashboard/parametres/'
+      preLoaderRoute: typeof DashboardParametresIndexRouteImport
+      parentRoute: typeof DashboardParametresRoute
+    }
     '/dashboard/mutuelles/': {
       id: '/dashboard/mutuelles/'
       path: '/'
@@ -535,6 +1009,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardClientsIndexRouteImport
       parentRoute: typeof DashboardClientsRoute
     }
+    '/dashboard/campagnes/': {
+      id: '/dashboard/campagnes/'
+      path: '/'
+      fullPath: '/dashboard/campagnes/'
+      preLoaderRoute: typeof DashboardCampagnesIndexRouteImport
+      parentRoute: typeof DashboardCampagnesRoute
+    }
     '/dashboard/caisses/': {
       id: '/dashboard/caisses/'
       path: '/'
@@ -548,6 +1029,62 @@ declare module '@tanstack/react-router' {
       fullPath: '/dashboard/admin/'
       preLoaderRoute: typeof DashboardAdminIndexRouteImport
       parentRoute: typeof DashboardAdminRoute
+    }
+    '/dashboard/parametres/sauvegardes': {
+      id: '/dashboard/parametres/sauvegardes'
+      path: '/sauvegardes'
+      fullPath: '/dashboard/parametres/sauvegardes'
+      preLoaderRoute: typeof DashboardParametresSauvegardesRouteImport
+      parentRoute: typeof DashboardParametresRoute
+    }
+    '/dashboard/parametres/restaurer': {
+      id: '/dashboard/parametres/restaurer'
+      path: '/restaurer'
+      fullPath: '/dashboard/parametres/restaurer'
+      preLoaderRoute: typeof DashboardParametresRestaurerRouteImport
+      parentRoute: typeof DashboardParametresRoute
+    }
+    '/dashboard/parametres/reinitialiser': {
+      id: '/dashboard/parametres/reinitialiser'
+      path: '/reinitialiser'
+      fullPath: '/dashboard/parametres/reinitialiser'
+      preLoaderRoute: typeof DashboardParametresReinitialiserRouteImport
+      parentRoute: typeof DashboardParametresRoute
+    }
+    '/dashboard/parametres/profils-societes': {
+      id: '/dashboard/parametres/profils-societes'
+      path: '/profils-societes'
+      fullPath: '/dashboard/parametres/profils-societes'
+      preLoaderRoute: typeof DashboardParametresProfilsSocietesRouteImport
+      parentRoute: typeof DashboardParametresRoute
+    }
+    '/dashboard/parametres/journal-connexions': {
+      id: '/dashboard/parametres/journal-connexions'
+      path: '/journal-connexions'
+      fullPath: '/dashboard/parametres/journal-connexions'
+      preLoaderRoute: typeof DashboardParametresJournalConnexionsRouteImport
+      parentRoute: typeof DashboardParametresRoute
+    }
+    '/dashboard/parametres/impression': {
+      id: '/dashboard/parametres/impression'
+      path: '/impression'
+      fullPath: '/dashboard/parametres/impression'
+      preLoaderRoute: typeof DashboardParametresImpressionRouteImport
+      parentRoute: typeof DashboardParametresRoute
+    }
+    '/dashboard/parametres/entreprise': {
+      id: '/dashboard/parametres/entreprise'
+      path: '/entreprise'
+      fullPath: '/dashboard/parametres/entreprise'
+      preLoaderRoute: typeof DashboardParametresEntrepriseRouteImport
+      parentRoute: typeof DashboardParametresRoute
+    }
+    '/dashboard/parametres/addons': {
+      id: '/dashboard/parametres/addons'
+      path: '/addons'
+      fullPath: '/dashboard/parametres/addons'
+      preLoaderRoute: typeof DashboardParametresAddonsRouteImport
+      parentRoute: typeof DashboardParametresRoute
     }
     '/dashboard/mutuelles/new': {
       id: '/dashboard/mutuelles/new'
@@ -570,6 +1107,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardCommandesNewRouteImport
       parentRoute: typeof DashboardCommandesRoute
     }
+    '/dashboard/commandes/group': {
+      id: '/dashboard/commandes/group'
+      path: '/group'
+      fullPath: '/dashboard/commandes/group'
+      preLoaderRoute: typeof DashboardCommandesGroupRouteImport
+      parentRoute: typeof DashboardCommandesRoute
+    }
+    '/dashboard/commandes/ancienne': {
+      id: '/dashboard/commandes/ancienne'
+      path: '/ancienne'
+      fullPath: '/dashboard/commandes/ancienne'
+      preLoaderRoute: typeof DashboardCommandesAncienneRouteImport
+      parentRoute: typeof DashboardCommandesRoute
+    }
     '/dashboard/commandes/$id': {
       id: '/dashboard/commandes/$id'
       path: '/$id'
@@ -577,12 +1128,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardCommandesIdRouteImport
       parentRoute: typeof DashboardCommandesRoute
     }
-    '/dashboard/clients/$id': {
-      id: '/dashboard/clients/$id'
-      path: '/$id'
-      fullPath: '/dashboard/clients/$id'
-      preLoaderRoute: typeof DashboardClientsIdRouteImport
+    '/dashboard/clients/nouveau': {
+      id: '/dashboard/clients/nouveau'
+      path: '/nouveau'
+      fullPath: '/dashboard/clients/nouveau'
+      preLoaderRoute: typeof DashboardClientsNouveauRouteImport
       parentRoute: typeof DashboardClientsRoute
+    }
+    '/dashboard/campagnes/$id': {
+      id: '/dashboard/campagnes/$id'
+      path: '/$id'
+      fullPath: '/dashboard/campagnes/$id'
+      preLoaderRoute: typeof DashboardCampagnesIdRouteImport
+      parentRoute: typeof DashboardCampagnesRoute
     }
     '/dashboard/caisses/$id': {
       id: '/dashboard/caisses/$id'
@@ -591,6 +1149,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardCaissesIdRouteImport
       parentRoute: typeof DashboardCaissesRoute
     }
+    '/dashboard/admin/statistiques': {
+      id: '/dashboard/admin/statistiques'
+      path: '/statistiques'
+      fullPath: '/dashboard/admin/statistiques'
+      preLoaderRoute: typeof DashboardAdminStatistiquesRouteImport
+      parentRoute: typeof DashboardAdminRoute
+    }
     '/dashboard/admin/personnel': {
       id: '/dashboard/admin/personnel'
       path: '/personnel'
@@ -598,11 +1163,81 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardAdminPersonnelRouteImport
       parentRoute: typeof DashboardAdminRoute
     }
+    '/dashboard/admin/commandes-stats': {
+      id: '/dashboard/admin/commandes-stats'
+      path: '/commandes-stats'
+      fullPath: '/dashboard/admin/commandes-stats'
+      preLoaderRoute: typeof DashboardAdminCommandesStatsRouteImport
+      parentRoute: typeof DashboardAdminRoute
+    }
+    '/api/backup/static': {
+      id: '/api/backup/static'
+      path: '/api/backup/static'
+      fullPath: '/api/backup/static'
+      preLoaderRoute: typeof ApiBackupStaticRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard/clients/$id/': {
+      id: '/dashboard/clients/$id/'
+      path: '/$id'
+      fullPath: '/dashboard/clients/$id/'
+      preLoaderRoute: typeof DashboardClientsIdIndexRouteImport
+      parentRoute: typeof DashboardClientsRoute
+    }
+    '/dashboard/parametres/sauvegardes/static': {
+      id: '/dashboard/parametres/sauvegardes/static'
+      path: '/static'
+      fullPath: '/dashboard/parametres/sauvegardes/static'
+      preLoaderRoute: typeof DashboardParametresSauvegardesStaticRouteImport
+      parentRoute: typeof DashboardParametresSauvegardesRoute
+    }
+    '/dashboard/commandes/carte/$id': {
+      id: '/dashboard/commandes/carte/$id'
+      path: '/carte/$id'
+      fullPath: '/dashboard/commandes/carte/$id'
+      preLoaderRoute: typeof DashboardCommandesCarteIdRouteImport
+      parentRoute: typeof DashboardCommandesRoute
+    }
+    '/dashboard/clients/$id/modifier': {
+      id: '/dashboard/clients/$id/modifier'
+      path: '/$id/modifier'
+      fullPath: '/dashboard/clients/$id/modifier'
+      preLoaderRoute: typeof DashboardClientsIdModifierRouteImport
+      parentRoute: typeof DashboardClientsRoute
+    }
+    '/dashboard/campagnes/nouveau-patient/$id': {
+      id: '/dashboard/campagnes/nouveau-patient/$id'
+      path: '/nouveau-patient/$id'
+      fullPath: '/dashboard/campagnes/nouveau-patient/$id'
+      preLoaderRoute: typeof DashboardCampagnesNouveauPatientIdRouteImport
+      parentRoute: typeof DashboardCampagnesRoute
+    }
+    '/dashboard/admin/personnel/$id': {
+      id: '/dashboard/admin/personnel/$id'
+      path: '/$id'
+      fullPath: '/dashboard/admin/personnel/$id'
+      preLoaderRoute: typeof DashboardAdminPersonnelIdRouteImport
+      parentRoute: typeof DashboardAdminPersonnelRoute
+    }
     '/api/public/hooks/run-scheduled-backup': {
       id: '/api/public/hooks/run-scheduled-backup'
       path: '/api/public/hooks/run-scheduled-backup'
       fullPath: '/api/public/hooks/run-scheduled-backup'
       preLoaderRoute: typeof ApiPublicHooksRunScheduledBackupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/backup-tick': {
+      id: '/api/public/hooks/backup-tick'
+      path: '/api/public/hooks/backup-tick'
+      fullPath: '/api/public/hooks/backup-tick'
+      preLoaderRoute: typeof ApiPublicHooksBackupTickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/auto-open-caisses': {
+      id: '/api/public/hooks/auto-open-caisses'
+      path: '/api/public/hooks/auto-open-caisses'
+      fullPath: '/api/public/hooks/auto-open-caisses'
+      preLoaderRoute: typeof ApiPublicHooksAutoOpenCaissesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/auto-close-caisses': {
@@ -612,16 +1247,55 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksAutoCloseCaissesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/apply-addon-schedules': {
+      id: '/api/public/hooks/apply-addon-schedules'
+      path: '/api/public/hooks/apply-addon-schedules'
+      fullPath: '/api/public/hooks/apply-addon-schedules'
+      preLoaderRoute: typeof ApiPublicHooksApplyAddonSchedulesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard/clients/$id/corrections/nouvelle': {
+      id: '/dashboard/clients/$id/corrections/nouvelle'
+      path: '/$id/corrections/nouvelle'
+      fullPath: '/dashboard/clients/$id/corrections/nouvelle'
+      preLoaderRoute: typeof DashboardClientsIdCorrectionsNouvelleRouteImport
+      parentRoute: typeof DashboardClientsRoute
+    }
+    '/dashboard/clients/$id/corrections/$prescriptionId/modifier': {
+      id: '/dashboard/clients/$id/corrections/$prescriptionId/modifier'
+      path: '/$id/corrections/$prescriptionId/modifier'
+      fullPath: '/dashboard/clients/$id/corrections/$prescriptionId/modifier'
+      preLoaderRoute: typeof DashboardClientsIdCorrectionsPrescriptionIdModifierRouteImport
+      parentRoute: typeof DashboardClientsRoute
+    }
   }
 }
 
+interface DashboardAdminPersonnelRouteChildren {
+  DashboardAdminPersonnelIdRoute: typeof DashboardAdminPersonnelIdRoute
+}
+
+const DashboardAdminPersonnelRouteChildren: DashboardAdminPersonnelRouteChildren =
+  {
+    DashboardAdminPersonnelIdRoute: DashboardAdminPersonnelIdRoute,
+  }
+
+const DashboardAdminPersonnelRouteWithChildren =
+  DashboardAdminPersonnelRoute._addFileChildren(
+    DashboardAdminPersonnelRouteChildren,
+  )
+
 interface DashboardAdminRouteChildren {
-  DashboardAdminPersonnelRoute: typeof DashboardAdminPersonnelRoute
+  DashboardAdminCommandesStatsRoute: typeof DashboardAdminCommandesStatsRoute
+  DashboardAdminPersonnelRoute: typeof DashboardAdminPersonnelRouteWithChildren
+  DashboardAdminStatistiquesRoute: typeof DashboardAdminStatistiquesRoute
   DashboardAdminIndexRoute: typeof DashboardAdminIndexRoute
 }
 
 const DashboardAdminRouteChildren: DashboardAdminRouteChildren = {
-  DashboardAdminPersonnelRoute: DashboardAdminPersonnelRoute,
+  DashboardAdminCommandesStatsRoute: DashboardAdminCommandesStatsRoute,
+  DashboardAdminPersonnelRoute: DashboardAdminPersonnelRouteWithChildren,
+  DashboardAdminStatistiquesRoute: DashboardAdminStatistiquesRoute,
   DashboardAdminIndexRoute: DashboardAdminIndexRoute,
 }
 
@@ -642,14 +1316,40 @@ const DashboardCaissesRouteChildren: DashboardCaissesRouteChildren = {
 const DashboardCaissesRouteWithChildren =
   DashboardCaissesRoute._addFileChildren(DashboardCaissesRouteChildren)
 
+interface DashboardCampagnesRouteChildren {
+  DashboardCampagnesIdRoute: typeof DashboardCampagnesIdRoute
+  DashboardCampagnesIndexRoute: typeof DashboardCampagnesIndexRoute
+  DashboardCampagnesNouveauPatientIdRoute: typeof DashboardCampagnesNouveauPatientIdRoute
+}
+
+const DashboardCampagnesRouteChildren: DashboardCampagnesRouteChildren = {
+  DashboardCampagnesIdRoute: DashboardCampagnesIdRoute,
+  DashboardCampagnesIndexRoute: DashboardCampagnesIndexRoute,
+  DashboardCampagnesNouveauPatientIdRoute:
+    DashboardCampagnesNouveauPatientIdRoute,
+}
+
+const DashboardCampagnesRouteWithChildren =
+  DashboardCampagnesRoute._addFileChildren(DashboardCampagnesRouteChildren)
+
 interface DashboardClientsRouteChildren {
-  DashboardClientsIdRoute: typeof DashboardClientsIdRoute
+  DashboardClientsNouveauRoute: typeof DashboardClientsNouveauRoute
   DashboardClientsIndexRoute: typeof DashboardClientsIndexRoute
+  DashboardClientsIdModifierRoute: typeof DashboardClientsIdModifierRoute
+  DashboardClientsIdIndexRoute: typeof DashboardClientsIdIndexRoute
+  DashboardClientsIdCorrectionsNouvelleRoute: typeof DashboardClientsIdCorrectionsNouvelleRoute
+  DashboardClientsIdCorrectionsPrescriptionIdModifierRoute: typeof DashboardClientsIdCorrectionsPrescriptionIdModifierRoute
 }
 
 const DashboardClientsRouteChildren: DashboardClientsRouteChildren = {
-  DashboardClientsIdRoute: DashboardClientsIdRoute,
+  DashboardClientsNouveauRoute: DashboardClientsNouveauRoute,
   DashboardClientsIndexRoute: DashboardClientsIndexRoute,
+  DashboardClientsIdModifierRoute: DashboardClientsIdModifierRoute,
+  DashboardClientsIdIndexRoute: DashboardClientsIdIndexRoute,
+  DashboardClientsIdCorrectionsNouvelleRoute:
+    DashboardClientsIdCorrectionsNouvelleRoute,
+  DashboardClientsIdCorrectionsPrescriptionIdModifierRoute:
+    DashboardClientsIdCorrectionsPrescriptionIdModifierRoute,
 }
 
 const DashboardClientsRouteWithChildren =
@@ -657,14 +1357,20 @@ const DashboardClientsRouteWithChildren =
 
 interface DashboardCommandesRouteChildren {
   DashboardCommandesIdRoute: typeof DashboardCommandesIdRoute
+  DashboardCommandesAncienneRoute: typeof DashboardCommandesAncienneRoute
+  DashboardCommandesGroupRoute: typeof DashboardCommandesGroupRoute
   DashboardCommandesNewRoute: typeof DashboardCommandesNewRoute
   DashboardCommandesIndexRoute: typeof DashboardCommandesIndexRoute
+  DashboardCommandesCarteIdRoute: typeof DashboardCommandesCarteIdRoute
 }
 
 const DashboardCommandesRouteChildren: DashboardCommandesRouteChildren = {
   DashboardCommandesIdRoute: DashboardCommandesIdRoute,
+  DashboardCommandesAncienneRoute: DashboardCommandesAncienneRoute,
+  DashboardCommandesGroupRoute: DashboardCommandesGroupRoute,
   DashboardCommandesNewRoute: DashboardCommandesNewRoute,
   DashboardCommandesIndexRoute: DashboardCommandesIndexRoute,
+  DashboardCommandesCarteIdRoute: DashboardCommandesCarteIdRoute,
 }
 
 const DashboardCommandesRouteWithChildren =
@@ -685,24 +1391,80 @@ const DashboardMutuellesRouteChildren: DashboardMutuellesRouteChildren = {
 const DashboardMutuellesRouteWithChildren =
   DashboardMutuellesRoute._addFileChildren(DashboardMutuellesRouteChildren)
 
+interface DashboardParametresSauvegardesRouteChildren {
+  DashboardParametresSauvegardesStaticRoute: typeof DashboardParametresSauvegardesStaticRoute
+}
+
+const DashboardParametresSauvegardesRouteChildren: DashboardParametresSauvegardesRouteChildren =
+  {
+    DashboardParametresSauvegardesStaticRoute:
+      DashboardParametresSauvegardesStaticRoute,
+  }
+
+const DashboardParametresSauvegardesRouteWithChildren =
+  DashboardParametresSauvegardesRoute._addFileChildren(
+    DashboardParametresSauvegardesRouteChildren,
+  )
+
+interface DashboardParametresRouteChildren {
+  DashboardParametresAddonsRoute: typeof DashboardParametresAddonsRoute
+  DashboardParametresEntrepriseRoute: typeof DashboardParametresEntrepriseRoute
+  DashboardParametresImpressionRoute: typeof DashboardParametresImpressionRoute
+  DashboardParametresJournalConnexionsRoute: typeof DashboardParametresJournalConnexionsRoute
+  DashboardParametresProfilsSocietesRoute: typeof DashboardParametresProfilsSocietesRoute
+  DashboardParametresReinitialiserRoute: typeof DashboardParametresReinitialiserRoute
+  DashboardParametresRestaurerRoute: typeof DashboardParametresRestaurerRoute
+  DashboardParametresSauvegardesRoute: typeof DashboardParametresSauvegardesRouteWithChildren
+  DashboardParametresIndexRoute: typeof DashboardParametresIndexRoute
+}
+
+const DashboardParametresRouteChildren: DashboardParametresRouteChildren = {
+  DashboardParametresAddonsRoute: DashboardParametresAddonsRoute,
+  DashboardParametresEntrepriseRoute: DashboardParametresEntrepriseRoute,
+  DashboardParametresImpressionRoute: DashboardParametresImpressionRoute,
+  DashboardParametresJournalConnexionsRoute:
+    DashboardParametresJournalConnexionsRoute,
+  DashboardParametresProfilsSocietesRoute:
+    DashboardParametresProfilsSocietesRoute,
+  DashboardParametresReinitialiserRoute: DashboardParametresReinitialiserRoute,
+  DashboardParametresRestaurerRoute: DashboardParametresRestaurerRoute,
+  DashboardParametresSauvegardesRoute:
+    DashboardParametresSauvegardesRouteWithChildren,
+  DashboardParametresIndexRoute: DashboardParametresIndexRoute,
+}
+
+const DashboardParametresRouteWithChildren =
+  DashboardParametresRoute._addFileChildren(DashboardParametresRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LoginRoute: LoginRoute,
+  MedjabusRoute: MedjabusRoute,
   SignupRoute: SignupRoute,
   SuzanRoute: SuzanRoute,
   DashboardAdminRoute: DashboardAdminRouteWithChildren,
   DashboardAgentMontageRoute: DashboardAgentMontageRoute,
   DashboardAgentVenteRoute: DashboardAgentVenteRoute,
   DashboardCaissesRoute: DashboardCaissesRouteWithChildren,
+  DashboardCampagnesRoute: DashboardCampagnesRouteWithChildren,
+  DashboardCartesRoute: DashboardCartesRoute,
   DashboardClientsRoute: DashboardClientsRouteWithChildren,
   DashboardCommandesRoute: DashboardCommandesRouteWithChildren,
   DashboardDettesRoute: DashboardDettesRoute,
   DashboardFournisseursRoute: DashboardFournisseursRoute,
   DashboardMesStatsRoute: DashboardMesStatsRoute,
+  DashboardMonCompteRoute: DashboardMonCompteRoute,
   DashboardMutuellesRoute: DashboardMutuellesRouteWithChildren,
-  DashboardParametresRoute: DashboardParametresRoute,
+  DashboardParametresRoute: DashboardParametresRouteWithChildren,
+  DashboardRechercheCorrectionRoute: DashboardRechercheCorrectionRoute,
+  DashboardRendezVousRoute: DashboardRendezVousRoute,
   DashboardTransactionsRoute: DashboardTransactionsRoute,
+  ApiBackupStaticRoute: ApiBackupStaticRoute,
+  ApiPublicHooksApplyAddonSchedulesRoute:
+    ApiPublicHooksApplyAddonSchedulesRoute,
   ApiPublicHooksAutoCloseCaissesRoute: ApiPublicHooksAutoCloseCaissesRoute,
+  ApiPublicHooksAutoOpenCaissesRoute: ApiPublicHooksAutoOpenCaissesRoute,
+  ApiPublicHooksBackupTickRoute: ApiPublicHooksBackupTickRoute,
   ApiPublicHooksRunScheduledBackupRoute: ApiPublicHooksRunScheduledBackupRoute,
 }
 export const routeTree = rootRouteImport

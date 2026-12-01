@@ -2,7 +2,7 @@ import type { CommandeStatus } from "@/lib/commandes.functions";
 
 export const STATUS_LABELS: Record<CommandeStatus, string> = {
   commande_creee: "Commande créée",
-  verre_commande: "Verre commandé",
+  verre_commande: "Commandé",
   reception_partielle: "Réception partielle",
   verre_recu: "Verre reçu",
   en_montage: "En montage",
@@ -34,8 +34,17 @@ export const TYPE_LABELS: Record<string, string> = {
   lentilles: "Lentilles",
 };
 
+export const TYPE_COLORS: Record<string, string> = {
+  vision_loin: "bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30",
+  vision_pres: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30",
+  double_foyer: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30",
+  progressif: "bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/30",
+  lentilles: "bg-pink-500/15 text-pink-700 dark:text-pink-300 border border-pink-500/30",
+};
+
 export const MONTURE_EVENT_LABELS: Record<string, string> = {
   monture_client_attendue: "📞 Monture client attendue — appel requis",
+  monture_demande_par_montage: "📞 Monture demandée à l'agent de vente",
   monture_client_appel: "Client appelé pour apporter sa monture",
   monture_client_appel_app: "Appel lancé depuis l'application (monture client)",
   monture_client_recue: "Statut monture mis à jour : Non fournie → Fournie",
@@ -53,6 +62,7 @@ export const MONTURE_EVENT_LABELS: Record<string, string> = {
   controle_qualite_ok: "✅ Contrôle qualité OK — verres conformes",
   reclamation_declaree: "⚠️ Réclamation déclarée au contrôle qualité",
   reclamation_envoyee: "📨 Réclamation envoyée au fournisseur (WhatsApp)",
+  commande_envoyee_fournisseur: "📨 Commande envoyée au fournisseur (WhatsApp)",
   reclamation_resolue: "✅ Réclamation résolue — Verre totalement reçu",
   casse_envoyee: "📨 Casse envoyée au fournisseur (WhatsApp)",
   casse_resolue: "✅ Casse résolue — Verre de remplacement reçu",

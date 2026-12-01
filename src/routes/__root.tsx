@@ -12,6 +12,19 @@ import {
 import appCss from "../styles.css?url";
 import { AuthProvider } from "@/lib/auth";
 import { Toaster } from "@/components/ui/sonner";
+import { FaviconApplier } from "@/components/FaviconApplier";
+import { SwitchBanner } from "@/components/SwitchBanner";
+import { FreezeSearchLock } from "@/components/FreezeSearchLock";
+import { LanguageProvider } from "@/lib/i18n";
+import { installNotificationSounds } from "@/lib/notification-sound";
+import { FournisseurReminderModal } from "@/components/FournisseurReminderModal";
+import { MontureReminderModal } from "@/components/MontureReminderModal";
+import { NotificationReminders } from "@/components/NotificationReminders";
+import { CommandeModifieeReminder } from "@/components/CommandeModifieeReminder";
+import { GratuiteReminderModal } from "@/components/GratuiteReminderModal";
+import { DeletedCommandeReminderModal } from "@/components/DeletedCommandeReminderModal";
+import { ReminderSlotProvider } from "@/lib/reminder-slot";
+
 
 function NotFoundComponent() {
   return (
@@ -35,7 +48,7 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+function ErrorComponent({ error, reset }: import("@tanstack/react-router").ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
 
@@ -92,8 +105,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Espace de travail" },
-      { name: "description", content: "Plateforme multi-rôles" },
+      { title: "KhallApp: App de Gestion Sur mesure, créée par JABBOUR" },
+      { name: "description", content: "KhallApp: App de Gestion Sur mesure, créée par JABBOUR" },
+      { name: "robots", content: "noindex, nofollow" },
     ],
     links: [{ rel: "stylesheet", href: appCss }],
   }),
@@ -120,14 +134,31 @@ function RootShell({ children }: { children: React.ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
+  useEffect(() => {
+    installNotificationSounds();
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <div className="mx-auto w-full max-w-[1440px]">
-          <Outlet />
-        </div>
-        <Toaster />
-      </AuthProvider>
+      <LanguageProvider>
+        <AuthProvider>
+          <FaviconApplier />
+          <SwitchBanner />
+          <FreezeSearchLock />
+          <div className="mx-auto w-full max-w-[1440px]">
+            <Outlet />
+          </div>
+          <ReminderSlotProvider>
+            <FournisseurReminderModal />
+            <MontureReminderModal />
+            <NotificationReminders />
+            <CommandeModifieeReminder />
+            <GratuiteReminderModal />
+            <DeletedCommandeReminderModal />
+          </ReminderSlotProvider>
+          <Toaster />
+        </AuthProvider>
+      </LanguageProvider>
     </QueryClientProvider>
   );
 }

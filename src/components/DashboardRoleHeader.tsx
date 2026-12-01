@@ -1,4 +1,4 @@
-import { Shield, ShoppingBag, Wrench } from "lucide-react";
+import { Shield, ShoppingBag, Wrench, Printer } from "lucide-react";
 import type { AppRole } from "@/lib/auth";
 
 type RoleStyle = {
@@ -30,6 +30,13 @@ const ROLE_STYLES: Record<AppRole, RoleStyle> = {
     Icon: Wrench,
     color: "#D97706",
     tint: "rgba(217,119,6,0.06)",
+  },
+  imprimeur: {
+    title: "Imprimeur",
+    emoji: "🖨️",
+    Icon: Printer,
+    color: "#0EA5E9",
+    tint: "rgba(14,165,233,0.06)",
   },
 };
 

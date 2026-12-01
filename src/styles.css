@@ -141,4 +141,117 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
   }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
+
+@utility btn-add-accent {
+  background-color: lab(47 80.45 75.85);
+  color: #fff;
+}
+.btn-add-accent:hover {
+  filter: brightness(1.08);
+}
+
+@keyframes blink-green-red {
+  0%, 49% {
+    background-color: #10b981;
+    border-color: #10b981;
+    color: #fff;
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6);
+  }
+  50%, 100% {
+    background-color: #dc2626;
+    border-color: #dc2626;
+    color: #fff;
+    box-shadow: 0 0 0 6px rgba(220, 38, 38, 0);
+  }
+}
+.animate-blink-green-red {
+  animation: blink-green-red 1s steps(1, end) infinite;
+}
+
+/* --------------------------------------------------------------------
+ * Form field hover highlight
+ * Applies to native form controls and shadcn Select/Combobox triggers.
+ * Only visual highlight — hover does NOT trigger focus (standard UX).
+ * ------------------------------------------------------------------ */
+@layer base {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not(:disabled):not([readonly]):hover,
+  textarea:not(:disabled):not([readonly]):hover,
+  select:not(:disabled):hover,
+  [role="combobox"]:not([data-disabled]):hover,
+  [data-slot="select-trigger"]:not([data-disabled]):hover,
+  [data-slot="input"]:not(:disabled):hover,
+  [data-slot="textarea"]:not(:disabled):hover {
+    border-color: #2563eb !important;
+    background-color: color-mix(in oklch, #2563eb 12%, transparent) !important;
+    box-shadow: 0 0 0 2px color-mix(in oklch, #2563eb 45%, transparent) !important;
+    transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+  }
+
+  /* Table row hover — visible highlight to track the row under the cursor */
+  table tbody tr:hover > td {
+    background-color: color-mix(in oklch, #2563eb 14%, transparent) !important;
+  }
+  table tbody tr:hover > td:first-child {
+    box-shadow: inset 3px 0 0 0 #2563eb;
+  }
+
+  /* Prevent horizontal scroll on desktop list tables: allow wrapping */
+  table th,
+  table td {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  /* Card hover — dashboard cards & card list items */
+  .bg-card:hover {
+    border-color: #2563eb !important;
+    box-shadow: 0 0 0 2px color-mix(in oklch, #2563eb 35%, transparent), 0 4px 12px -4px color-mix(in oklch, #2563eb 25%, transparent) !important;
+    transition: border-color 120ms ease, box-shadow 120ms ease;
+  }
+}
+
+/* Effet de click global sur les boutons et éléments cliquables */
+@layer base {
+  button,
+  [role="button"],
+  a[href],
+  [data-slot="select-trigger"] {
+    transition:
+      transform 90ms ease-out,
+      background-color 120ms ease,
+      border-color 120ms ease,
+      box-shadow 120ms ease;
+  }
+  button:not(:disabled):active,
+  [role="button"]:not([aria-disabled="true"]):not([data-disabled]):active,
+  a[href]:active,
+  [data-slot="select-trigger"]:not([data-disabled]):active {
+    transform: scale(0.92);
+    background-color: #000 !important;
+    color: #fff !important;
+    border-color: #000 !important;
+    box-shadow: inset 0 0 0 2px #000, 0 0 0 3px color-mix(in oklch, var(--color-primary) 30%, transparent);
+    animation: btn-shake 220ms ease-in-out;
+  }
+}
+
+@keyframes btn-shake {
+  0%   { transform: scale(0.92) translateX(0); }
+  20%  { transform: scale(0.92) translateX(-2px); }
+  40%  { transform: scale(0.92) translateX(2px); }
+  60%  { transform: scale(0.92) translateX(-2px); }
+  80%  { transform: scale(0.92) translateX(2px); }
+  100% { transform: scale(0.92) translateX(0); }
+}
+
+

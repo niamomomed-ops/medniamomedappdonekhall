@@ -1,3 +1,4 @@
+import { useT } from "@/lib/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -9,11 +10,20 @@ import { RoleGuard } from "@/components/RoleGuard";
 import { DashboardShell } from "@/components/DashboardShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CorrectionInput } from "@/components/CorrectionInput";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Pagination } from "@/components/ui/AppPagination";
 import { usePagination } from "@/hooks/usePagination";
 import { useAuth, type AppRole } from "@/lib/auth";
-import { listClients } from "@/lib/clients.functions";
+import { listClientsForMutuelle } from "@/lib/clients.functions";
 import { listCommandesForClient } from "@/lib/prescriptions.functions";
 import { createDemandeMutuelle } from "@/lib/mutuelles.functions";
 import {
@@ -21,8 +31,11 @@ import {
   emptyBeneficiaire,
   isBeneficiaireValid,
   resolveBeneficiaireOrganisme,
+  OrganismePicker,
   type BeneficiaireValues,
 } from "@/components/BeneficiaireFormBlock";
+import { MUTUELLE_OPTIONS } from "@/components/ClientExtraFields";
+import { cn } from "@/lib/utils";
 
 const searchSchema = z.object({ client_id: z.string().uuid().optional() });
 
@@ -46,12 +59,60 @@ const TYPE_LABELS: Record<string, string> = {
   lentilles: "Lentilles",
 };
 
+const SC_TYPE_LABELS: Record<string, string> = {
+  vl: "Vision de loin (VL)",
+  vp: "Vision de près (VP)",
+  vl_vp: "VL + VP",
+  autre: "Autre",
+};
+
+type SansCommandeValues = {
+  type: "" | "vl" | "vp" | "vl_vp" | "autre";
+  type_autre: string;
+  a_remplir_admin: boolean;
+  od_s: string;
+  od_c: string;
+  od_a: string;
+  og_s: string;
+  og_c: string;
+  og_a: string;
+  addition: string;
+  total: string;
+  organisme: string;
+  organisme_autre: string;
+};
+
+const emptySansCommande = (): SansCommandeValues => ({
+  type: "",
+  type_autre: "",
+  a_remplir_admin: false,
+  od_s: "",
+  od_c: "",
+  od_a: "",
+  og_s: "",
+  og_c: "",
+  og_a: "",
+  addition: "",
+  total: "",
+  organisme: "",
+  organisme_autre: "",
+});
+
+const toNum = (v: string): number | null => {
+  const s = v.trim().replace(",", ".");
+  if (s === "") return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+};
+
 type Client = {
   id: string;
   nom_complet: string;
   mutuelle: string | null;
   mutuelle_autre: string | null;
   telephone?: string | null;
+  created_by?: string | null;
+  created_by_name?: string | null;
 };
 
 type CommandeRow = {
@@ -70,12 +131,16 @@ function organismeOf(c: Client | null): string {
 }
 
 function MutuelleNewPage() {
+  const t = useT();
   const { role } = useAuth();
   const navigate = useNavigate();
   const search = Route.useSearch();
   const shellRole: AppRole = role === "admin" ? "admin" : "agent_vente";
 
-  const fetchClients = useServerFn(listClients);
+  const fetchClients = useServerFn(listClientsForMutuelle);
+  const { user } = useAuth();
+  const currentUserId = user?.id ?? null;
+  const isAdmin = role === "admin";
   const fetchCmds = useServerFn(listCommandesForClient);
   const doCreate = useServerFn(createDemandeMutuelle);
 
@@ -86,6 +151,10 @@ function MutuelleNewPage() {
 
   // Bénéficiaire (étape 3)
   const [benef, setBenef] = useState<BeneficiaireValues>(emptyBeneficiaire());
+  const [overrideOrg, setOverrideOrg] = useState<{ organisme: string; organisme_autre: string }>({ organisme: "", organisme_autre: "" });
+
+  // Demande sans commande (étape 2)
+  const [sansCmd, setSansCmd] = useState<SansCommandeValues>(emptySansCommande());
 
   const clientsQ = useQuery({
     queryKey: ["clients-all-mutuelle"],
@@ -184,6 +253,50 @@ function MutuelleNewPage() {
 
   const beneficiaireValid = isBeneficiaireValid(benef);
 
+  const sansCmdValid = useMemo(() => {
+    if (!sansCmd.type) return false;
+    if (sansCmd.type === "autre" && !sansCmd.type_autre.trim()) return false;
+    const totalN = toNum(sansCmd.total);
+    if (totalN == null || totalN <= 0) return false;
+    if (!sansCmd.a_remplir_admin) {
+      const hasOD = [sansCmd.od_s, sansCmd.od_c, sansCmd.od_a].some((v) => v.trim() !== "");
+      const hasOG = [sansCmd.og_s, sansCmd.og_c, sansCmd.og_a].some((v) => v.trim() !== "");
+      if (!hasOD && !hasOG) return false;
+    }
+    if (!client?.mutuelle) {
+      if (!sansCmd.organisme) return false;
+      if (sansCmd.organisme === "Autre" && !sansCmd.organisme_autre.trim()) return false;
+    }
+    return true;
+  }, [sansCmd, client]);
+
+  const buildSansCommandePayload = () => {
+    const totalN = toNum(sansCmd.total) ?? 0;
+    return {
+      type: sansCmd.type as "vl" | "vp" | "vl_vp" | "autre",
+      type_autre: sansCmd.type === "autre" ? sansCmd.type_autre.trim() : null,
+      a_remplir_admin: sansCmd.a_remplir_admin,
+      od_sphere: toNum(sansCmd.od_s),
+      od_cylindre: toNum(sansCmd.od_c),
+      od_axe: (toNum(sansCmd.od_c) ?? 0) === 0 ? 0 : toNum(sansCmd.od_a),
+      og_sphere: toNum(sansCmd.og_s),
+      og_cylindre: toNum(sansCmd.og_c),
+      og_axe: (toNum(sansCmd.og_c) ?? 0) === 0 ? 0 : toNum(sansCmd.og_a),
+      addition: toNum(sansCmd.addition),
+      total: totalN,
+      organisme: sansCmd.organisme || null,
+      organisme_autre:
+        sansCmd.organisme === "Autre" ? sansCmd.organisme_autre.trim() || null : null,
+    };
+  };
+
+  const clientHasOrg = !!client?.mutuelle;
+  const needOrgOverride = !!client && !clientHasOrg && selectedRows.length > 0;
+  const overrideOrgValid =
+    !needOrgOverride ||
+    (overrideOrg.organisme.trim().length > 0 &&
+      (overrideOrg.organisme !== "Autre" || overrideOrg.organisme_autre.trim().length > 0));
+
   const createMut = useMutation({
     mutationFn: () =>
       doCreate({
@@ -197,10 +310,20 @@ function MutuelleNewPage() {
                 organisme: resolveBeneficiaireOrganisme(benef),
               }
             : null,
+          sans_commande: selected.size === 0 ? buildSansCommandePayload() : null,
+          client_organisme_override: needOrgOverride && overrideOrg.organisme
+            ? {
+                organisme: overrideOrg.organisme,
+                organisme_autre:
+                  overrideOrg.organisme === "Autre"
+                    ? overrideOrg.organisme_autre.trim() || null
+                    : null,
+              }
+            : null,
         },
       }),
     onSuccess: (res: { id: string; numero_demande: string }) => {
-      toast.success(`Demande ${res.numero_demande} créée`);
+      toast.success(`${t("toast.mutuelle_created")} — ${res.numero_demande}`);
       navigate({ to: "/dashboard/mutuelles" });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -262,26 +385,44 @@ function MutuelleNewPage() {
             {!clientsQ.isLoading && filteredClients.length === 0 && (
               <p className="py-6 text-center text-sm text-muted-foreground">Aucun client.</p>
             )}
-            {visible.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => {
-                  setClient(c);
-                  setSelected(new Set());
-                  setStep(2);
-                }}
-                className="flex w-full items-center justify-between px-2 py-2.5 text-left text-sm hover:bg-muted/40"
-              >
-                <div>
-                  <p className="font-medium">{c.nom_complet}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {c.telephone ?? "—"} · Mutuelle : {organismeOf(c)}
-                  </p>
-                </div>
-                <ArrowRight className="h-4 w-4 text-muted-foreground" />
-              </button>
-            ))}
+            {visible.map((c) => {
+              const owned = isAdmin || !c.created_by || c.created_by === currentUserId;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  disabled={!owned}
+                  onClick={() => {
+                    if (!owned) return;
+                    setClient(c);
+                    setSelected(new Set());
+                    setStep(2);
+                  }}
+                  className={cn(
+                    "flex w-full items-center justify-between px-2 py-2.5 text-left text-sm",
+                    owned
+                      ? "hover:bg-muted/40"
+                      : "cursor-not-allowed opacity-50",
+                  )}
+                  title={owned ? undefined : `Client d'un autre agent${c.created_by_name ? ` (${c.created_by_name})` : ""}`}
+                >
+                  <div>
+                    <p className="font-medium">
+                      {c.nom_complet}
+                      {!owned && c.created_by_name && (
+                        <span className="ml-2 text-xs font-normal text-muted-foreground">
+                          · {c.created_by_name}
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {c.telephone ?? "—"} · Mutuelle : {organismeOf(c)}
+                    </p>
+                  </div>
+                  <ArrowRight className="h-4 w-4 text-muted-foreground" />
+                </button>
+              );
+            })}
           </div>
           <Pagination
             currentPage={page}
@@ -409,17 +550,183 @@ function MutuelleNewPage() {
               <ArrowLeft className="mr-2 h-4 w-4" /> Changer de client
             </Button>
             <div className="flex flex-wrap gap-2">
+              <Button disabled={selected.size === 0} onClick={() => setStep(3)}>
+                Continuer ({selected.size}) <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+
+          {/* Demande sans commande */}
+          <div className="rounded-xl border border-dashed border-border bg-card p-4">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold">Demande sans commande</h3>
+                <p className="text-xs text-muted-foreground">
+                  Renseignez ces informations si aucune commande n'est sélectionnée.
+                </p>
+              </div>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>Type *</Label>
+                <Select
+                  value={sansCmd.type || undefined}
+                  onValueChange={(v) =>
+                    setSansCmd((s) => ({ ...s, type: v as SansCommandeValues["type"] }))
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Sélectionner…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="vl">Vision de loin (VL)</SelectItem>
+                    <SelectItem value="vp">Vision de près (VP)</SelectItem>
+                    <SelectItem value="vl_vp">VL + VP</SelectItem>
+                    <SelectItem value="autre">Autre</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {sansCmd.type === "autre" && (
+                <div className="space-y-1.5">
+                  <Label>Précisez *</Label>
+                  <Input
+                    value={sansCmd.type_autre}
+                    onChange={(e) => setSansCmd((s) => ({ ...s, type_autre: e.target.value }))}
+                    placeholder="ex: Lentilles, …"
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="mt-4 flex items-center gap-2">
+              <Checkbox
+                id="sc-admin"
+                checked={sansCmd.a_remplir_admin}
+                onCheckedChange={(v) =>
+                  setSansCmd((s) => ({
+                    ...s,
+                    a_remplir_admin: !!v,
+                    ...(v
+                      ? {
+                          od_s: "",
+                          od_c: "",
+                          od_a: "",
+                          og_s: "",
+                          og_c: "",
+                          og_a: "",
+                          addition: "",
+                        }
+                      : {}),
+                  }))
+                }
+              />
+              <Label htmlFor="sc-admin" className="cursor-pointer text-sm">
+                À remplir par l'Admin
+              </Label>
+            </div>
+
+            <div className="mt-4 space-y-3 rounded-lg border border-border bg-background p-3">
+              <h4 className="text-sm font-semibold">Correction optique</h4>
+              <SansCmdCorrectionRow
+                label="OD"
+                s={sansCmd.od_s}
+                c={sansCmd.od_c}
+                a={sansCmd.od_a}
+                onS={(v) => setSansCmd((p) => ({ ...p, od_s: v }))}
+                onC={(v) => setSansCmd((p) => ({ ...p, od_c: v }))}
+                onA={(v) => setSansCmd((p) => ({ ...p, od_a: v }))}
+                disabled={sansCmd.a_remplir_admin}
+              />
+              <SansCmdCorrectionRow
+                label="OG"
+                s={sansCmd.og_s}
+                c={sansCmd.og_c}
+                a={sansCmd.og_a}
+                onS={(v) => setSansCmd((p) => ({ ...p, og_s: v }))}
+                onC={(v) => setSansCmd((p) => ({ ...p, og_c: v }))}
+                onA={(v) => setSansCmd((p) => ({ ...p, og_a: v }))}
+                disabled={sansCmd.a_remplir_admin}
+              />
+              <div className="space-y-1.5">
+                <Label>ADD (addition)</Label>
+                <CorrectionInput
+                  value={sansCmd.addition}
+                  onChange={(v) => setSansCmd((s) => ({ ...s, addition: v }))}
+                  step={0.25}
+                  decimals={2}
+                  min={0}
+                  allowNegative={false}
+                  showPositiveSign
+                  disabled={sansCmd.a_remplir_admin}
+                  className="max-w-[220px]"
+                />
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-1.5">
+              <Label>Total (DH) *</Label>
+              <Input
+                lang="en"
+                type="number"
+                min="0"
+                step="0.01"
+                value={sansCmd.total}
+                onChange={(e) =>
+                  setSansCmd((s) => ({ ...s, total: e.target.value.replace(",", ".") }))
+                }
+                className="max-w-[220px]"
+              />
+            </div>
+
+            {!client?.mutuelle && (
+              <div className="mt-4 space-y-2">
+                <Label>Mutuelle *</Label>
+                <div className="flex flex-wrap gap-2">
+                  {MUTUELLE_OPTIONS.map((opt) => {
+                    const active = sansCmd.organisme === opt;
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() =>
+                          setSansCmd((s) => ({ ...s, organisme: active ? "" : opt }))
+                        }
+                        className={cn(
+                          "rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
+                          active
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border bg-background text-foreground hover:bg-muted",
+                        )}
+                      >
+                        {opt}
+                      </button>
+                    );
+                  })}
+                </div>
+                {sansCmd.organisme === "Autre" && (
+                  <Input
+                    className="mt-2"
+                    value={sansCmd.organisme_autre}
+                    onChange={(e) =>
+                      setSansCmd((s) => ({ ...s, organisme_autre: e.target.value }))
+                    }
+                    placeholder="Préciser la mutuelle"
+                    maxLength={150}
+                  />
+                )}
+              </div>
+            )}
+
+            <div className="mt-4 flex justify-end">
               <Button
                 variant="outline"
+                disabled={!sansCmdValid}
                 onClick={() => {
                   setSelected(new Set());
                   setStep(3);
                 }}
               >
                 Continuer sans commande <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-              <Button disabled={selected.size === 0} onClick={() => setStep(3)}>
-                Continuer ({selected.size}) <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </div>
           </div>
@@ -435,9 +742,33 @@ function MutuelleNewPage() {
               <div className="grid gap-1.5">
                 <Row label="Numéro demande" value="MUT-XXXXX (généré à la création)" />
                 <Row label="Client" value={client.nom_complet} />
-                <Row label="Organisme" value={organismeOf(client)} />
+                {clientHasOrg ? (
+                  <Row label="Organisme" value={organismeOf(client)} />
+                ) : selectedRows.length > 0 ? (
+                  <div className="space-y-1">
+                    <div className="text-xs text-muted-foreground">Organisme (absent — à sélectionner)</div>
+                    <OrganismePicker
+                      organisme={overrideOrg.organisme}
+                      organismeAutre={overrideOrg.organisme_autre}
+                      onChange={(patch) =>
+                        setOverrideOrg((s) => ({
+                          organisme: patch.organisme ?? s.organisme,
+                          organisme_autre: patch.organismeAutre ?? s.organisme_autre,
+                        }))
+                      }
+                      label="Choisir l'organisme *"
+                    />
+                  </div>
+                ) : (
+                  <Row label="Organisme" value={organismeOf(client)} />
+                )}
                 <Row label="Source" value={sourceLabel} />
-                <Row label="Total commandes" value={`${fmt(total)} DH`} />
+                <Row
+                  label={selectedRows.length === 0 ? "Total (sans commande)" : "Total commandes"}
+                  value={`${fmt(
+                    selectedRows.length === 0 ? toNum(sansCmd.total) ?? 0 : total,
+                  )} DH`}
+                />
               </div>
             </div>
 
@@ -447,31 +778,69 @@ function MutuelleNewPage() {
             </div>
           </div>
 
-          {/* Bloc commandes concernées — pleine largeur */}
-          <div className="rounded-xl border border-border bg-card p-4">
-            <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">
-              Commandes concernées
-            </p>
-            <ul className="space-y-1.5">
-              {selectedRows.map((c) => {
-                const isExterne = c.prescriptions?.type === "externe";
-                return (
-                  <li key={c.id} className="flex items-center gap-3 rounded-md border border-border p-2 text-sm">
-                    <span className="w-24 font-medium">{c.numero_commande ?? "—"}</span>
-                    <span className="flex-1">{TYPE_LABELS[c.type] ?? c.type}</span>
-                    <span className="tabular-nums">{fmt(Number(c.montant ?? 0))} DH</span>
-                    <span
-                      className={`w-20 text-right text-xs font-semibold ${
-                        isExterne ? "text-red-600" : "text-emerald-600"
-                      }`}
-                    >
-                      {isExterne ? "Externe" : "Interne"}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+          {/* Bloc commandes / sans commande — pleine largeur */}
+          {selectedRows.length > 0 ? (
+            <div className="rounded-xl border border-border bg-card p-4">
+              <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">
+                Commandes concernées
+              </p>
+              <ul className="space-y-1.5">
+                {selectedRows.map((c) => {
+                  const isExterne = c.prescriptions?.type === "externe";
+                  return (
+                    <li key={c.id} className="flex items-center gap-3 rounded-md border border-border p-2 text-sm">
+                      <span className="w-24 font-medium">{c.numero_commande ?? "—"}</span>
+                      <span className="flex-1">{TYPE_LABELS[c.type] ?? c.type}</span>
+                      <span className="tabular-nums">{fmt(Number(c.montant ?? 0))} DH</span>
+                      <span
+                        className={`w-20 text-right text-xs font-semibold ${
+                          isExterne ? "text-red-600" : "text-emerald-600"
+                        }`}
+                      >
+                        {isExterne ? "Externe" : "Interne"}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-border bg-card p-4 text-sm">
+              <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">
+                Demande sans commande
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Row
+                  label="Type"
+                  value={
+                    sansCmd.type === "autre"
+                      ? sansCmd.type_autre || "Autre"
+                      : SC_TYPE_LABELS[sansCmd.type] ?? "—"
+                  }
+                />
+                <Row label="Total" value={`${fmt(toNum(sansCmd.total) ?? 0)} DH`} />
+              </div>
+              {sansCmd.a_remplir_admin ? (
+                <p className="mt-3 inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
+                  ✏️ Correction à remplir par l'admin
+                </p>
+              ) : (
+                <div className="mt-3 grid gap-1 text-xs text-muted-foreground">
+                  <p>
+                    <b className="text-foreground">OD</b> · Sph {sansCmd.od_s || "—"} / Cyl{" "}
+                    {sansCmd.od_c || "—"} / Axe {sansCmd.od_a || "—"}
+                  </p>
+                  <p>
+                    <b className="text-foreground">OG</b> · Sph {sansCmd.og_s || "—"} / Cyl{" "}
+                    {sansCmd.og_c || "—"} / Axe {sansCmd.og_a || "—"}
+                  </p>
+                  <p>
+                    <b className="text-foreground">ADD</b> · {sansCmd.addition || "—"}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="flex justify-between">
             <Button variant="outline" onClick={() => setStep(2)}>
@@ -479,7 +848,7 @@ function MutuelleNewPage() {
             </Button>
             <Button
               onClick={() => createMut.mutate()}
-              disabled={createMut.isPending || !beneficiaireValid}
+              disabled={createMut.isPending || !beneficiaireValid || !overrideOrgValid}
             >
               <Check className="mr-2 h-4 w-4" />
               Soumettre la demande
@@ -497,6 +866,57 @@ function Row({ label, value }: { label: string; value: string }) {
     <div className="flex justify-between gap-4">
       <span className="text-muted-foreground">{label}</span>
       <span className="font-medium">{value}</span>
+    </div>
+  );
+}
+
+function SansCmdCorrectionRow({
+  label,
+  s,
+  c,
+  a,
+  onS,
+  onC,
+  onA,
+  disabled,
+}: {
+  label: string;
+  s: string;
+  c: string;
+  a: string;
+  onS: (v: string) => void;
+  onC: (v: string) => void;
+  onA: (v: string) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label>{label} — Sph / Cyl / Axe</Label>
+      <div className="grid grid-cols-3 gap-2">
+        <CorrectionInput value={s} onChange={onS} step={0.25} decimals={2} disabled={disabled} placeholder="Sph" showPositiveSign />
+        <CorrectionInput
+          value={c}
+          onChange={(v) => {
+            onC(v);
+          }}
+          step={0.25}
+          decimals={2}
+          disabled={disabled}
+          placeholder="Cyl"
+          showPositiveSign
+        />
+        <CorrectionInput
+          value={a}
+          onChange={onA}
+          step={1}
+          decimals={0}
+          min={0}
+          max={180}
+          allowNegative={false}
+          disabled={disabled || (() => { const n = parseFloat(c.replace(/^\+/, "")); return !Number.isFinite(n) || n === 0; })()}
+          placeholder="Axe"
+        />
+      </div>
     </div>
   );
 }

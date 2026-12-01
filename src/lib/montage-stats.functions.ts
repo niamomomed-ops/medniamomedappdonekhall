@@ -47,47 +47,63 @@ export const getMontageStats = createServerFn({ method: "POST" })
       }
     }
 
-    let q = supabase
-      .from("order_history")
-      .select("id, commande_id, new_status, old_status, changed_at, changed_by")
-      .gte("changed_at", data.from)
-      .lte("changed_at", data.to)
-      .order("changed_at", { ascending: true });
+    const readPages = async (build: () => any): Promise<any[]> => {
+      const out: any[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data: page, error: pErr } = await build().range(from, from + 999);
+        if (pErr) throw new Error(pErr.message);
+        out.push(...(page ?? []));
+        if ((page ?? []).length < 1000) break;
+      }
+      return out;
+    };
 
-    if (changedByFilter) {
-      q = q.eq("changed_by", changedByFilter);
-    } else if (isAdmin && montageAgentIds.length > 0) {
-      q = q.in("changed_by", montageAgentIds);
-    } else if (isAdmin && montageAgentIds.length === 0) {
+    if (!changedByFilter && isAdmin && montageAgentIds.length === 0) {
       return { myHistory: [], commandes: [], allHistory: [], userId };
     }
 
-    const { data: myHistory, error } = await q;
-    if (error) throw new Error(error.message);
-
-    const ids = Array.from(
-      new Set((myHistory ?? []).map((h: any) => h.commande_id).filter(Boolean)),
-    );
-
-    let commandes: any[] = [];
-    let allHistory: any[] = [];
-    if (ids.length > 0) {
-      const cmdRes = await supabase
-        .from("commandes")
-        .select("id, numero_commande, type, casse_eye, clients(nom_complet)")
-        .in("id", ids);
-      if (cmdRes.error) throw new Error(cmdRes.error.message);
-      commandes = cmdRes.data ?? [];
-
-      const hRes = await supabase
+    const myHistory = await readPages(() => {
+      let q = supabase
         .from("order_history")
-        .select("commande_id, new_status, changed_at, changed_by")
-        .in("commande_id", ids)
-        .order("changed_at", { ascending: true });
-      if (hRes.error) throw new Error(hRes.error.message);
-      allHistory = hRes.data ?? [];
-    }
+        .select("id, commande_id, new_status, old_status, changed_at, changed_by")
+        .gte("changed_at", data.from)
+        .lte("changed_at", data.to)
+        .order("changed_at", { ascending: true })
+        .order("id", { ascending: true });
+      if (changedByFilter) q = q.eq("changed_by", changedByFilter);
+      else q = q.in("changed_by", montageAgentIds);
+      return q;
+    });
+	
+	    const ids = Array.from(
+      new Set((myHistory ?? []).map((h: any) => h.commande_id).filter(Boolean)),
+    ) as string[];
 
+    const commandes: any[] = [];
+    const allHistory: any[] = [];
+    for (let i = 0; i < ids.length; i += 200) {
+      const slice = ids.slice(i, i + 200);
+      commandes.push(
+        ...(await readPages(() =>
+          supabase
+            .from("commandes")
+            .select("id, numero_commande, monthly_position, created_at, type, casse_eye, clients(nom_complet, telephone, whatsapp)")
+            .in("id", slice)
+            .order("id", { ascending: true }),
+        )),
+      );
+      allHistory.push(
+        ...(await readPages(() =>
+          supabase
+            .from("order_history")
+            .select("id, commande_id, new_status, changed_at, changed_by")
+            .in("commande_id", slice)
+            .order("changed_at", { ascending: true })
+            .order("id", { ascending: true }),
+        )),
+      );
+    }
+	
     return {
       myHistory: myHistory ?? [],
       commandes,

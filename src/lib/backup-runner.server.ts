@@ -136,91 +136,87 @@ export type BackupOutput = {
   errors: string[];
 };
 
-export async function generateBackup(sb: Sb): Promise<BackupOutput> {
+function buildTableSql(table: string, rows: Record<string, unknown>[]): string {
+  const colSet = new Set<string>();
+  for (const r of rows) for (const k of Object.keys(r)) colSet.add(k);
+  const cols = Array.from(colSet);
+  if (cols.length === 0) return `-- Table ${table} : vide\n\n`;
+
+  const types: Record<string, string> = {};
+  for (const c of cols) types[c] = inferType(rows.map((r) => r[c]));
+
+  const hasId = cols.includes("id");
+  const colDefs = cols.map((c) => {
+    const t = types[c];
+    const def = `${quoteIdent(c)} ${t}`;
+    if (c === "id") {
+      if (t === "uuid") return `${def} PRIMARY KEY DEFAULT gen_random_uuid()`;
+      return `${def} PRIMARY KEY`;
+    }
+    return def;
+  });
+
+  let out = `-- Table: ${table} (${rows.length} lignes)\n`;
+  out += `CREATE TABLE IF NOT EXISTS ${quoteIdent(table)} (\n  ${colDefs.join(",\n  ")}\n);\n`;
+
+  const colList = cols.map(quoteIdent).join(", ");
+  const conflict = hasId ? ` ON CONFLICT (id) DO NOTHING` : ``;
+  const parts: string[] = [];
+  for (const row of rows) {
+    const vals = cols.map((c) => sqlLiteral(row[c], types[c])).join(", ");
+    parts.push(`INSERT INTO ${quoteIdent(table)} (${colList}) VALUES (${vals})${conflict};\n`);
+  }
+  return out + parts.join("") + "\n";
+}
+
+export async function generateBackup(
+  sb: Sb,
+  formats: string[] = ["json", "sql"],
+): Promise<BackupOutput> {
+  const wantJson = formats.includes("json");
+  const wantSql = formats.includes("sql");
   const tables = await getTableList(sb);
   const errors: string[] = [];
   let totalRows = 0;
+  const exportedAt = new Date().toISOString();
 
-  // JSON
-  const jsonOut: Record<string, unknown[]> = {};
-
-  // SQL
-  let sql =
+  const jsonParts: string[] = [];
+  const sqlParts: string[] = [
     [
       `-- OptiGestion SQL Backup`,
-      `-- Généré le ${new Date().toISOString()}`,
+      `-- Généré le ${exportedAt}`,
       `--`,
       `CREATE EXTENSION IF NOT EXISTS pgcrypto;`,
       ``,
       `BEGIN;`,
       ``,
-    ].join("\n") + "\n";
+    ].join("\n") + "\n",
+  ];
 
   for (const table of tables) {
     const { data, error } = await selectAllChunked(sb, table);
     if (error) {
       errors.push(`${table}: ${error.message}`);
-      jsonOut[table] = [];
-      sql += `-- Table ${table} : erreur de lecture (${error.message})\n\n`;
+      if (wantJson) jsonParts.push(`${JSON.stringify(table)}:[]`);
+      if (wantSql) sqlParts.push(`-- Table ${table} : erreur de lecture (${error.message})\n\n`);
       continue;
     }
-    const rows = (data ?? []) as Record<string, unknown>[];
-    jsonOut[table] = rows;
-
-    const colSet = new Set<string>();
-    for (const r of rows) for (const k of Object.keys(r)) colSet.add(k);
-    const cols = Array.from(colSet);
-
-    if (cols.length === 0) {
-      sql += `-- Table ${table} : vide\n\n`;
-      continue;
-    }
-
-    const types: Record<string, string> = {};
-    for (const c of cols) types[c] = inferType(rows.map((r) => r[c]));
-
-    const hasId = cols.includes("id");
-    const colDefs = cols.map((c) => {
-      const t = types[c];
-      const def = `${quoteIdent(c)} ${t}`;
-      if (c === "id") {
-        if (t === "uuid") return `${def} PRIMARY KEY DEFAULT gen_random_uuid()`;
-        return `${def} PRIMARY KEY`;
-      }
-      return def;
-    });
-
-    sql += `-- Table: ${table} (${rows.length} lignes)\n`;
-    sql += `CREATE TABLE IF NOT EXISTS ${quoteIdent(table)} (\n  ${colDefs.join(",\n  ")}\n);\n`;
-
-    if (rows.length === 0) {
-      sql += `\n`;
-      continue;
-    }
-    totalRows += rows.length;
-    const colList = cols.map(quoteIdent).join(", ");
-    const conflict = hasId ? ` ON CONFLICT (id) DO NOTHING` : ``;
-    const parts: string[] = [];
-    for (const row of rows) {
-      const vals = cols.map((c) => sqlLiteral(row[c], types[c])).join(", ");
-      parts.push(`INSERT INTO ${quoteIdent(table)} (${colList}) VALUES (${vals})${conflict};\n`);
-    }
-    sql += parts.join("");
-    sql += `\n`;
+    totalRows += data.length;
+    if (wantJson) jsonParts.push(`${JSON.stringify(table)}:${JSON.stringify(data)}`);
+    if (wantSql) sqlParts.push(buildTableSql(table, data));
   }
 
-  sql += `COMMIT;\n`;
+  sqlParts.push(`COMMIT;\n`);
   if (errors.length) {
-    sql += `\n-- Erreurs :\n` + errors.map((e) => `-- ${e}`).join("\n") + `\n`;
+    sqlParts.push(`\n-- Erreurs :\n` + errors.map((e) => `-- ${e}`).join("\n") + `\n`);
   }
 
-  const jsonContent = JSON.stringify(
-    { export_version: "1.0", exported_at: new Date().toISOString(), tables: jsonOut },
-    null,
-    2,
-  );
+  const jsonContent = wantJson
+    ? `{"export_version":"1.0","exported_at":${JSON.stringify(exportedAt)},"tables":{${jsonParts.join(",")}}}`
+    : "";
+  const sqlContent = wantSql ? sqlParts.join("") : "";
 
-  return { jsonContent, sqlContent: sql, totalRows, errors };
+  return { jsonContent, sqlContent, totalRows, errors };
 }
 
 // ------- Livraison -------
@@ -398,7 +394,7 @@ export async function runBackup(
   let error: string | null = null;
 
   try {
-    const out = await generateBackup(sb);
+    const out = await generateBackup(sb, formats);
     totalRows = out.totalRows;
 
     const ts = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);

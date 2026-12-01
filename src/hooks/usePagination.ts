@@ -1,34 +1,49 @@
 import { useEffect, useState } from "react";
+import { useAuth } from "@/lib/auth";
+
+/** 0 = "Tout" */
+export const PAGE_SIZE_OPTIONS = [10, 20, 50, 100, 200, 500, 0] as const;
 
 /**
  * Generic client-side pagination helper with URL ?page= persistence
  * via window.history (no router schema change required).
  *
  * - Resets to page 1 when any value in `resetDeps` changes.
- * - Sync to URL via replaceState — won't pollute browser history.
- * - Pass `syncUrl: false` for local pagination (e.g. in dialogs / cards).
+ * - Pass `pageSizeKey` to let the user choose elements per page
+ *   (remembered per list on this device).
  */
 export function usePagination<T>(
   items: readonly T[],
   resetDeps: ReadonlyArray<unknown>,
-  options?: { pageSize?: number; syncUrl?: boolean },
+  options?: { pageSize?: number; syncUrl?: boolean; pageSizeKey?: string },
 ) {
-  const pageSize = options?.pageSize ?? 10;
+  const defaultSize = options?.pageSize ?? 10;
   const syncUrl = options?.syncUrl ?? true;
+  const { user } = useAuth();
+  const key = options?.pageSizeKey && user?.id ? `${user.id}:${options.pageSizeKey}` : undefined;
 
-  const [page, setPage] = useState(() => {
-    if (!syncUrl || typeof window === "undefined") return 1;
-    const p = Number(new URLSearchParams(window.location.search).get("page"));
-    return Number.isFinite(p) && p >= 1 ? Math.floor(p) : 1;
-  });
+  const [page, setPage] = useState(1);
+  const [chosenSize, setChosenSize] = useState<number>(defaultSize);
 
-  // Reset to page 1 on filter/search change.
+  useEffect(() => {
+    if (!key || typeof window === "undefined") return;
+    const raw = window.localStorage.getItem(`page-size:${key}`);
+    if (raw != null && !Number.isNaN(Number(raw))) setChosenSize(Number(raw));
+  }, [key]);
+
+  const setPageSize = (n: number) => {
+    setChosenSize(n);
+    setPage(1);
+    if (key && typeof window !== "undefined") {
+      window.localStorage.setItem(`page-size:${key}`, String(n));
+    }
+  };
+
   useEffect(() => {
     setPage(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, resetDeps);
 
-  // Persist current page in URL when enabled.
   useEffect(() => {
     if (!syncUrl || typeof window === "undefined") return;
     const url = new URL(window.location.href);
@@ -39,6 +54,7 @@ export function usePagination<T>(
   }, [page, syncUrl]);
 
   const total = items.length;
+  const pageSize = chosenSize === 0 ? Math.max(1, total) : chosenSize;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(Math.max(1, page), totalPages);
   const start = (safePage - 1) * pageSize;
@@ -48,8 +64,28 @@ export function usePagination<T>(
     page: safePage,
     setPage,
     pageSize,
+    selectedPageSize: chosenSize,
+    setPageSize,
     total,
     totalPages,
     visible,
+    pagerProps: {
+      currentPage: safePage,
+      totalItems: total,
+      pageSize,
+      onPageChange: (p: number) => {
+        setPage(p);
+        if (typeof window !== "undefined") {
+          requestAnimationFrame(() => {
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            document.querySelectorAll("main").forEach((el) => {
+              if (el.scrollHeight > el.clientHeight) el.scrollTo({ top: 0, behavior: "smooth" });
+            });
+          });
+        }
+      },
+      selectedPageSize: chosenSize,
+      onPageSizeChange: options?.pageSizeKey ? setPageSize : undefined,
+    },
   };
 }

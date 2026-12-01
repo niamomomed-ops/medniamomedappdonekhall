@@ -1,170 +1,126 @@
-import { useEffect, useMemo, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
-import { useQuery } from "@tanstack/react-query";
-import { PackageCheck, MessageCircle } from "lucide-react";
+import { UserSquare2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/lib/auth";
-import { listMontageAgents, type MontageAgent } from "@/lib/personnel.functions";
 import { useEntreprise } from "@/hooks/useEntreprise";
+import { useLogoUrl } from "@/hooks/useLogoUrl";
+import { printDocument } from "@/lib/print/print";
+import { useT } from "@/lib/i18n";
 
-function normalizePhone(raw: string): string {
-  return raw.replace(/[^\d+]/g, "").replace(/^\+/, "");
-}
+const esc = (s: unknown): string =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[c] as string);
 
-function buildMessage(magasin?: string | null): string {
-  const intro = magasin
-    ? `Bonjour, ici ${magasin}.`
-    : "Bonjour,";
-  return [
-    intro,
-    "Le colis des verres vient d'arriver de chez le fournisseur.",
-    "Merci de passer au magasin pour vérifier la livraison et commencer le montage.",
-  ].join("\n");
+function nowFr(): string {
+  const d = new Date();
+  const date = d.toLocaleDateString("fr-FR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+  const heure = d.toLocaleTimeString("fr-FR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return `${date} à ${heure}`;
 }
 
 export function ColisRecuButton() {
+  const t = useT();
   const { role, session, loading } = useAuth();
-  const fetchAgents = useServerFn(listMontageAgents);
   const { entreprise } = useEntreprise();
+  const { data: logoUrl } = useLogoUrl(entreprise?.logo_url);
 
   const canSee = role === "admin" || role === "agent_vente";
   const authReady = !loading && !!session && canSee;
-
-  const [open, setOpen] = useState(false);
-  const [selectedId, setSelectedId] = useState<string>("");
-  const [message, setMessage] = useState("");
-
-  const { data, isLoading } = useQuery({
-    queryKey: ["montage-agents"],
-    queryFn: () => fetchAgents() as Promise<MontageAgent[]>,
-    enabled: authReady && open,
-  });
-
-  const agents = (data ?? []) as MontageAgent[];
-
-  useEffect(() => {
-    if (open) {
-      setMessage(buildMessage(entreprise?.nom ?? null));
-      if (agents.length === 1) setSelectedId(agents[0].id);
-      else if (agents.length === 0) setSelectedId("");
-    } else {
-      setSelectedId("");
-      setMessage("");
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, agents.length, entreprise?.nom]);
-
-  const selectedAgent = useMemo(
-    () => agents.find((a) => a.id === selectedId) ?? null,
-    [agents, selectedId],
-  );
-
   if (!authReady) return null;
 
-  const handleSend = () => {
-    if (!selectedAgent) return;
-    const phone = normalizePhone(selectedAgent.whatsapp);
-    if (!phone) return;
-    const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
-    window.open(url, "_blank", "noopener,noreferrer");
-    setOpen(false);
+  const handlePrint = () => {
+    const fields = ["Nom", "Prénom", "Téléphone", "WhatsApp", "Âge", "Mutuelle"];
+    const rowsHtml = fields
+      .map(
+        (label) => `
+          <div class="row">
+            <div class="lbl">${esc(label)} :</div>
+            <div class="fld"></div>
+          </div>`,
+      )
+      .join("");
+
+    const html = `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Informations Client</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 80mm;
+    background: #fff;
+    color: #000;
+    font-family: 'Courier New', Courier, monospace;
+    font-weight: 900;
+  }
+  body { padding: 12mm 0 12mm 0; }
+  .ticket {
+    width: 72mm;
+    margin: 0 auto;
+    text-align: center;
+  }
+  .logo { max-height: 46px; max-width: 120px; object-fit: contain; display: block; margin: 0 auto 2mm; }
+  .nom { font-size: 12px; font-weight: 900; text-transform: uppercase; }
+  .datetime { font-size: 11px; margin-top: 1mm; }
+  .sep { border-top: 1px dashed #000; margin: 3mm 0; }
+  .title { font-size: 14px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 3mm; }
+  .row { display: flex; align-items: flex-end; gap: 2mm; margin-bottom: 5mm; text-align: left; }
+  .row:last-child { margin-bottom: 0; }
+  .lbl { font-size: 12px; font-weight: 900; white-space: nowrap; }
+  .fld { flex: 1; border-bottom: 1.5px solid #000; height: 6mm; }
+  @page { size: 80mm auto; margin: 8mm 0; }
+  @media print {
+    html { width: 80mm !important; margin: 0 !important; padding: 0 !important; }
+    body { width: 80mm !important; margin: 0 !important; padding: 12mm 0 12mm 0 !important; }
+    .ticket { page-break-after: avoid; break-after: avoid; }
+  }
+</style>
+</head>
+<body>
+  <div class="ticket">
+    ${logoUrl ? `<img src="${esc(logoUrl)}" alt="" class="logo" />` : ""}
+    ${entreprise?.nom ? `<div class="nom">${esc(entreprise.nom)}</div>` : ""}
+    <div class="datetime">${esc(nowFr())}</div>
+    <div class="sep"></div>
+    <div class="title">Informations Client</div>
+    ${rowsHtml}
+  </div>
+  <script>
+    window.addEventListener('load', function () {
+      setTimeout(function () { try { window.print(); } catch (e) {} }, 200);
+    });
+  </script>
+</body>
+</html>`;
+
+    void printDocument({
+      kind: "recu",
+      html,
+      fallbackWindow: { width: 600, height: 900 },
+    });
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <Button
-        variant="outline"
-        size="sm"
-        className="border-amber-500/50 text-amber-700 hover:bg-amber-500/10 dark:text-amber-400"
-        onClick={() => setOpen(true)}
-      >
-        <PackageCheck className="mr-2 h-4 w-4" />
-        Colis reçu
-      </Button>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Colis reçu — Prévenir l'agent de montage</DialogTitle>
-          <DialogDescription>
-            Envoyer un message WhatsApp à l'agent de montage pour l'informer
-            que le colis des verres est arrivé.
-          </DialogDescription>
-        </DialogHeader>
-
-        {isLoading ? (
-          <p className="py-6 text-sm text-muted-foreground">Chargement…</p>
-        ) : agents.length === 0 ? (
-          <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-            Aucun agent de montage avec un numéro WhatsApp configuré.
-            Allez dans <strong>Personnel</strong> pour ajouter un numéro.
-          </p>
-        ) : (
-          <div className="space-y-3">
-            {agents.length > 1 && (
-              <div className="space-y-2">
-                <Label>Agent de montage</Label>
-                <Select value={selectedId} onValueChange={setSelectedId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Choisir un agent…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {agents.map((a) => (
-                      <SelectItem key={a.id} value={a.id}>
-                        {a.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-            {agents.length === 1 && (
-              <p className="text-sm text-muted-foreground">
-                Destinataire : <strong>{agents[0].name}</strong>
-              </p>
-            )}
-            <div className="space-y-2">
-              <Label>Message</Label>
-              <Textarea
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                rows={6}
-                className="font-mono text-sm"
-                dir="auto"
-              />
-            </div>
-          </div>
-        )}
-
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)}>
-            Annuler
-          </Button>
-          <Button
-            disabled={!selectedAgent || !message.trim()}
-            onClick={handleSend}
-            className="bg-emerald-600 text-white hover:bg-emerald-700"
-          >
-            <MessageCircle className="mr-1.5 h-4 w-4" />
-            Envoyer sur WhatsApp
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Button
+      variant="outline"
+      size="sm"
+      className="border-sky-500/50 text-sky-700 hover:bg-sky-500/10 dark:text-sky-400"
+      onClick={handlePrint}
+    >
+      <UserSquare2 className="mr-2 h-4 w-4" />
+      {t("header.info_client")}
+    </Button>
   );
 }

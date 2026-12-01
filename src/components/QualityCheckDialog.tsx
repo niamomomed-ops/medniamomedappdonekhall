@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -11,9 +11,10 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { CheckCircle2, AlertTriangle, ArrowLeftRight } from "lucide-react";
+import { CheckCircle2, AlertTriangle, ArrowLeftRight, Camera, Paperclip, X, ImageIcon } from "lucide-react";
 import { ConfirmCodeField, randomConfirmCode } from "@/components/ConfirmCodeField";
 import { formatCorrectionDisplay } from "@/lib/correction-display";
+import { compressImage } from "@/lib/image-compress";
 
 function transposeEye(e: QualityEyeCorrection): QualityEyeCorrection {
   if (e.sphere == null && e.cylinder == null && e.axe == null) return e;
@@ -24,7 +25,7 @@ function transposeEye(e: QualityEyeCorrection): QualityEyeCorrection {
     ...e,
     sphere: s + c,
     cylinder: -c,
-    axe: a == null ? null : a <= 90 ? a + 90 : a - 90,
+    axe: a == null ? null : c === 0 ? a : a <= 90 ? a + 90 : a - 90,
   };
 }
 
@@ -42,6 +43,7 @@ export type QualityState = "correct" | "manquant" | "errone";
 export type QualityCheckPayload = {
   od?: QualityState;
   og?: QualityState;
+  justif?: File | null;
 };
 
 export type QualityEyeCorrection = {
@@ -92,6 +94,20 @@ export function QualityCheckDialog({
   const [code, setCode] = useState("");
   const [confirmValid, setConfirmValid] = useState(false);
   const [converted, setConverted] = useState(false);
+  const [justif, setJustif] = useState<File | null>(null);
+  const [justifError, setJustifError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const justifPreview = useMemo(
+    () => (justif ? URL.createObjectURL(justif) : null),
+    [justif],
+  );
+  useEffect(
+    () => () => {
+      if (justifPreview) URL.revokeObjectURL(justifPreview);
+    },
+    [justifPreview],
+  );
 
   const odDisplay = od ? (converted ? transposeEye(od) : od) : null;
   const ogDisplay = og ? (converted ? transposeEye(og) : og) : null;
@@ -118,8 +134,33 @@ export function QualityCheckDialog({
       setCode(randomConfirmCode());
       setConfirmValid(false);
       setConverted(false);
+      setJustif(null);
+      setJustifError(null);
     }
   }, [open]);
+
+  const handleJustifFile = async (file: File | null) => {
+    setJustifError(null);
+    if (!file) {
+      setJustif(null);
+      return;
+    }
+    const allowed = ["image/jpeg", "image/png", "image/jpg", "image/gif"];
+    if (!allowed.includes(file.type)) {
+      setJustifError("Photos uniquement : JPG, PNG ou GIF");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setJustifError("La photo dépasse 5 MB");
+      return;
+    }
+    try {
+      const compressed = file.type === "image/gif" ? file : await compressImage(file);
+      setJustif(compressed);
+    } catch {
+      setJustif(file);
+    }
+  };
 
   const odFinal: QualityState | undefined = hasOD
     ? isBoth
@@ -263,6 +304,81 @@ export function QualityCheckDialog({
           )}
 
           {hasProblem && (
+            <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3">
+              <div>
+                <p className="text-sm font-medium">Photo justificative (optionnelle)</p>
+                <p className="text-xs text-muted-foreground">
+                  Prenez une photo du verre reçu pour l'attacher à la réclamation.
+                </p>
+              </div>
+              {justif && justifPreview ? (
+                <div className="flex items-start gap-3 rounded-md border border-border bg-background p-2">
+                  <img
+                    src={justifPreview}
+                    alt={justif.name}
+                    className="h-20 w-20 rounded object-cover"
+                  />
+                  <div className="flex-1 text-xs">
+                    <p className="truncate font-medium" title={justif.name}>{justif.name}</p>
+                    <p className="text-muted-foreground">
+                      {(justif.size / 1024).toFixed(0)} KB
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setJustif(null)}
+                    className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                    aria-label="Retirer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => cameraInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium hover:bg-muted"
+                  >
+                    <Camera className="h-3.5 w-3.5" /> Prendre une photo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium hover:bg-muted"
+                  >
+                    <Paperclip className="h-3.5 w-3.5" /> Choisir une image
+                  </button>
+                </div>
+              )}
+              <input
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => {
+                  handleJustifFile(e.target.files?.[0] ?? null);
+                  e.target.value = "";
+                }}
+              />
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".jpg,.jpeg,.png,.gif,image/jpeg,image/png,image/gif"
+                className="hidden"
+                onChange={(e) => {
+                  handleJustifFile(e.target.files?.[0] ?? null);
+                  e.target.value = "";
+                }}
+              />
+              {justifError && (
+                <p className="text-xs font-medium text-destructive">{justifError}</p>
+              )}
+            </div>
+          )}
+
+          {hasProblem && (
             <ConfirmCodeField
               code={code}
               onValidChange={setConfirmValid}
@@ -287,6 +403,7 @@ export function QualityCheckDialog({
               const payload: QualityCheckPayload = {};
               if (hasOD && odFinal) payload.od = odFinal;
               if (hasOG && ogFinal) payload.og = ogFinal;
+              if (hasProblem && justif) payload.justif = justif;
               onConfirm(payload);
             }}
           >

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useFrozen } from "@/hooks/useFrozen";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,6 +8,8 @@ import { ArrowLeft, Pencil, Trash2, Plus } from "lucide-react";
 import { RoleGuard } from "@/components/RoleGuard";
 import { DashboardShell } from "@/components/DashboardShell";
 import { Button } from "@/components/ui/button";
+import { DesktopViewToggle } from "@/components/DesktopViewToggle";
+import { useDesktopView } from "@/hooks/useDesktopView";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -61,12 +64,16 @@ type FormValues = {
   adresse: string;
 };
 
+import { PhoneInput } from "@/components/PhoneInput";
+import { formatPhoneDisplay } from "@/lib/phone";
 const normalizePhone = (s: string) => s.replace(/[^\d]/g, "");
 const normalizeNom = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 
 function FournisseursPage() {
+  const [desktopView, setDesktopView] = useDesktopView("fournisseurs");
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const frozen = useFrozen();
 
   const fetchList = useServerFn(listFournisseurs);
   const doCreate = useServerFn(createFournisseur);
@@ -112,7 +119,7 @@ function FournisseursPage() {
   const [deleting, setDeleting] = useState<Fournisseur | null>(null);
 
   const fournisseurs = (data as Fournisseur[] | undefined) ?? [];
-  const { page, setPage, visible, total } = usePagination(fournisseurs, []);
+  const { page, setPage, visible, total, pagerProps } = usePagination(fournisseurs, [], { pageSizeKey: "fournisseurs" });
 
   return (
     <DashboardShell
@@ -121,7 +128,7 @@ function FournisseursPage() {
       subtitle="Gérez la liste des fournisseurs."
       accent="bg-primary"
     >
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <Link
           to="/dashboard/admin"
           className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
@@ -133,11 +140,13 @@ function FournisseursPage() {
           <ArrowLeft className="mr-1 h-4 w-4" /> Retour
         </Link>
         <Dialog open={addOpen} onOpenChange={setAddOpen}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="mr-2 h-4 w-4" /> Ajouter un fournisseur
-            </Button>
-          </DialogTrigger>
+          {!frozen && (
+            <DialogTrigger asChild>
+              <Button>
+                <Plus className="mr-2 h-4 w-4" /> Ajouter un fournisseur
+              </Button>
+            </DialogTrigger>
+          )}
           <FournisseurFormDialog
             title="Nouveau fournisseur"
             submitLabel="Créer"
@@ -155,7 +164,10 @@ function FournisseursPage() {
         </Dialog>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-border bg-card">
+      <Pagination {...pagerProps} className="mb-2 mt-0" />
+
+      <DesktopViewToggle value={desktopView} onChange={setDesktopView} />
+      <div className={`overflow-x-auto rounded-xl border border-border bg-card ${desktopView === "grid" ? "lg:hidden" : ""}`}>
         <Table>
           <TableHeader>
             <TableRow>
@@ -186,17 +198,21 @@ function FournisseursPage() {
               <TableRow key={f.id}>
                 <TableCell className="font-medium">{f.nom}</TableCell>
                 <TableCell className="text-sm text-muted-foreground">{f.email}</TableCell>
-                <TableCell className="text-sm text-muted-foreground">{f.telephone}</TableCell>
-                <TableCell className="text-sm text-muted-foreground">{f.whatsapp ?? "—"}</TableCell>
+                <TableCell className="text-sm text-muted-foreground">{formatPhoneDisplay(f.telephone)}</TableCell>
+                <TableCell className="text-sm text-muted-foreground">{f.whatsapp ? formatPhoneDisplay(f.whatsapp) : "—"}</TableCell>
                 <TableCell className="text-sm text-muted-foreground">{f.adresse}</TableCell>
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-2">
-                    <Button size="sm" variant="outline" onClick={() => setEditing(f)}>
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => setDeleting(f)}>
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                    {!frozen && (
+                      <Button size="sm" variant="outline" onClick={() => setEditing(f)}>
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                    {!frozen && (
+                      <Button size="sm" variant="outline" onClick={() => setDeleting(f)}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
                   </div>
                 </TableCell>
               </TableRow>
@@ -205,11 +221,22 @@ function FournisseursPage() {
         </Table>
       </div>
 
+      {desktopView === "grid" && <div className="hidden gap-3 lg:grid lg:grid-cols-2 xl:grid-cols-3">
+        {visible.map((f) => <div key={f.id} className="min-w-0 rounded-lg border border-border bg-card p-4">
+          <p className="font-semibold text-foreground">{f.nom}</p>
+          <p className="mt-2 break-all text-sm text-muted-foreground">{f.email}</p>
+          <p className="text-sm">{formatPhoneDisplay(f.telephone)}</p>
+          <p className="text-sm">WhatsApp : {f.whatsapp ? formatPhoneDisplay(f.whatsapp) : "—"}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{f.adresse}</p>
+          {!frozen && <div className="mt-3 flex justify-end gap-2">
+            <Button size="sm" variant="outline" title="Modifier" onClick={() => setEditing(f)}><Pencil className="h-4 w-4" /></Button>
+            <Button size="sm" variant="outline" title="Supprimer" onClick={() => setDeleting(f)}><Trash2 className="h-4 w-4" /></Button>
+          </div>}
+        </div>)}
+      </div>}
+
       <Pagination
-        currentPage={page}
-        totalItems={total}
-        pageSize={10}
-        onPageChange={setPage}
+        {...pagerProps}
       />
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
@@ -342,14 +369,11 @@ function FournisseurFormDialog({
         </div>
         <div className="space-y-2">
           <Label htmlFor="fo-tel">Téléphone</Label>
-          <Input
+          <PhoneInput
             id="fo-tel"
             value={tel}
-            onChange={(e) => setTel(e.target.value)}
-            required
-            maxLength={50}
-            aria-invalid={Boolean(phoneDup)}
-            className={phoneDup ? "border-destructive focus-visible:ring-destructive" : undefined}
+            onChange={setTel}
+            invalid={Boolean(phoneDup)}
           />
           {phoneDup && (
             <p className="text-xs text-destructive">
@@ -368,7 +392,7 @@ function FournisseurFormDialog({
         </div>
         <div className="space-y-2">
           <Label htmlFor="fo-wa">WhatsApp (optionnel)</Label>
-          <Input id="fo-wa" value={wa} onChange={(e) => setWa(e.target.value)} maxLength={50} />
+          <PhoneInput id="fo-wa" value={wa} onChange={setWa} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="fo-adr">Adresse</Label>

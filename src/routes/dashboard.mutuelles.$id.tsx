@@ -1,9 +1,11 @@
-import { createFileRoute, useNavigate, useParams } from "@tanstack/react-router";
+import { PrintLabel } from "@/components/PrintLabel";
+import { createFileRoute, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, CheckCircle2, FileText, History as HistoryIcon, Paperclip, Printer, RotateCcw, Trash2, User } from "lucide-react";
+import { useFrozen } from "@/hooks/useFrozen";
 import { getFactureByMutuelle } from "@/lib/factures-mutuelle.functions";
 import { FactureMutuelleBlock } from "@/components/FactureMutuelleBlock";
 import { RoleGuard } from "@/components/RoleGuard";
@@ -35,6 +37,7 @@ import {
   updateDemandeBeneficiaire,
   type DemandeMutuelleRow,
   type MutuelleHistoryEntry,
+  setMutuelleLivraison,
 } from "@/lib/mutuelles.functions";
 import {
   BeneficiaireFormBlock,
@@ -46,8 +49,10 @@ import {
 import { MUTUELLE_OPTIONS } from "@/components/ClientExtraFields";
 
 export const Route = createFileRoute("/dashboard/mutuelles/$id")({
+  validateSearch: (s: Record<string, unknown>): { livraison?: "scan" } =>
+    s.livraison === "scan" ? { livraison: "scan" } : {},
   component: () => (
-    <RoleGuard allow={["admin", "agent_vente"]}>
+    <RoleGuard allow={["admin", "agent_vente", "agent_montage"]}>
       <MutuelleDetailPage />
     </RoleGuard>
   ),
@@ -135,7 +140,8 @@ function StatutBadge({
 
 function MutuelleDetailPage() {
   const { id } = useParams({ from: "/dashboard/mutuelles/$id" });
-  const { role } = useAuth();
+  const search = useSearch({ from: "/dashboard/mutuelles/$id" });
+  const { role, user } = useAuth();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const fetchOne = useServerFn(getDemandeMutuelle);
@@ -143,15 +149,22 @@ function MutuelleDetailPage() {
   const fetchDebt = useServerFn(getClientDebt);
   const doDelete = useServerFn(deleteDemandeMutuelle);
   const fetchFacture = useServerFn(getFactureByMutuelle);
+  const doSetLivraison = useServerFn(setMutuelleLivraison);
 
   const [printOpen, setPrintOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [markOpen, setMarkOpen] = useState(false);
   const [addJustifsOpen, setAddJustifsOpen] = useState(false);
   const [showFactureBlock, setShowFactureBlock] = useState(false);
+  const [scanLivraisonOpen, setScanLivraisonOpen] = useState(false);
   const shellRole: AppRole = role === "admin" ? "admin" : "agent_vente";
   const isAdmin = role === "admin";
-  const canEdit = role === "admin" || role === "agent_vente";
+  const frozen = useFrozen();
+  const canEdit = (role === "admin" || role === "agent_vente") && !frozen;
+  // La livraison peut être confirmée par tout utilisateur interne.
+  const canLivrer =
+    (role === "admin" || role === "agent_vente" || role === "agent_montage") && !frozen;
+
 
   const { data, isLoading } = useQuery({
     queryKey: ["mutuelle", id],
@@ -216,6 +229,31 @@ function MutuelleDetailPage() {
     if (m < 0 || (m === 0 && t.getDate() < b.getDate())) a--;
     return a;
   })();
+
+  const scanLivraisonMut = useMutation({
+    mutationFn: () => doSetLivraison({ data: { id, livree: true } }),
+    onSuccess: () => {
+      toast.success("Mutuelle marquée comme livrée");
+      invalidateAll();
+      setScanLivraisonOpen(false);
+      navigate({ to: "/dashboard/mutuelles/$id", params: { id }, search: {} });
+    },
+    onError: (e: Error) => {
+      toast.error(e.message);
+      setScanLivraisonOpen(false);
+    },
+  });
+
+  useEffect(() => {
+    if (search.livraison !== "scan" || !row) return;
+    if (row.livree) {
+      // Déjà livrée : on nettoie juste le paramètre et on reste sur la fiche.
+      navigate({ to: "/dashboard/mutuelles/$id", params: { id }, search: {}, replace: true });
+      return;
+    }
+    if (canLivrer) setScanLivraisonOpen(true);
+  }, [search.livraison, row?.livree, row?.id, canLivrer]);
+
 
   return (
     <DashboardShell
@@ -309,7 +347,7 @@ function MutuelleDetailPage() {
                       {canEdit && (
                         <Button size="sm" variant="outline" onClick={() => setPrintOpen(true)}>
                           <Printer className="mr-1.5 h-3.5 w-3.5" />
-                          Imprimer
+                          <PrintLabel />
                         </Button>
                       )}
                     </div>
@@ -351,11 +389,136 @@ function MutuelleDetailPage() {
           })()}
 
           {/* Commandes concernées */}
+          {links.length === 0 && row.sans_commande_type ? (
+            <div className="rounded-xl border border-border bg-card">
+              <div className="border-b border-border px-4 py-2 text-sm font-medium">
+                Correction concernée (sans commande)
+              </div>
+              <div className="space-y-3 p-4 text-sm">
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div>
+                    <div className="text-xs uppercase text-muted-foreground">Type</div>
+                    <div className="font-medium">
+                      {row.sans_commande_type === "autre"
+                        ? row.sans_commande_type_autre || "Autre"
+                        : row.sans_commande_type === "vl"
+                          ? "Vision de loin (VL)"
+                          : row.sans_commande_type === "vp"
+                            ? "Vision de près (VP)"
+                            : "VL + VP"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs uppercase text-muted-foreground">Total</div>
+                    <div className="text-2xl font-bold tabular-nums text-primary">
+                      {fmt(Number(row.sans_commande_total ?? 0))} DH
+                    </div>
+                  </div>
+                </div>
+                {row.sans_commande_a_remplir_admin ? (
+                  <div className="inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
+                    ✏️ Correction à remplir par l'admin
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+                        <tr>
+                          <th className="px-3 py-2 text-left">Œil</th>
+                          <th className="px-3 py-2 text-right">Sphère</th>
+                          <th className="px-3 py-2 text-right">Cylindre</th>
+                          <th className="px-3 py-2 text-right">Axe</th>
+                          <th className="px-3 py-2 text-right">Addition</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        <tr>
+                          <td className="px-3 py-2 font-medium">OD</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{row.sans_commande_od_sphere ?? "—"}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{row.sans_commande_od_cylindre ?? "—"}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{row.sans_commande_od_axe ?? "—"}</td>
+                          <td className="px-3 py-2 text-right tabular-nums" rowSpan={2}>
+                            {row.sans_commande_addition ?? "—"}
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="px-3 py-2 font-medium">OG</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{row.sans_commande_og_sphere ?? "—"}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{row.sans_commande_og_cylindre ?? "—"}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{row.sans_commande_og_axe ?? "—"}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+              {isAdmin && (!frozen || existingFacture) && (
+                <div className="flex justify-end border-t border-border px-4 py-3">
+                  <Button
+                    size="sm"
+                    variant={existingFacture ? "outline" : "default"}
+                    onClick={() => setShowFactureBlock((v) => !v)}
+                  >
+                    <FileText className="mr-1.5 h-3.5 w-3.5" />
+                    {existingFacture
+                      ? frozen || row.statut === "livree"
+                        ? `Voir Facture ${existingFacture.numero_facture}`
+                        : `Voir/Modifier Facture ${existingFacture.numero_facture}`
+                      : "Créer Facture"}
+                  </Button>
+                </div>
+              )}
+            </div>
+          ) : (
           <div className="rounded-xl border border-border bg-card">
             <div className="border-b border-border px-4 py-2 text-sm font-medium">
               Commandes concernées ({links.length})
             </div>
-            <div className="overflow-x-auto">
+            {/* Mobile : cartes */}
+            <div className="space-y-2 p-3 md:hidden">
+              {links.map((l) => (
+                <div
+                  key={l.commande_id}
+                  className="cursor-pointer rounded-lg border border-border bg-background p-3 active:bg-muted/40"
+                  onClick={() =>
+                    navigate({ to: "/dashboard/commandes/$id", params: { id: l.commande_id } })
+                  }
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-sm font-semibold">
+                      {l.commandes?.numero_commande ?? "—"}
+                    </span>
+                    <span className="text-sm font-bold tabular-nums text-primary">
+                      {fmt(Number(l.commandes?.montant ?? 0))} DH
+                    </span>
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {TYPE_LABELS[l.commandes?.type ?? ""] ?? l.commandes?.type ?? "—"}
+                    {" · "}
+                    Monture :{" "}
+                    {l.commandes?.monture_source === "donnee"
+                      ? "Donnée"
+                      : l.commandes?.monture_source === "boutique"
+                        ? "Boutique"
+                        : "—"}
+                  </div>
+                  <div className="mt-2">
+                    <SourceInlineChip source={l.source_correction} />
+                  </div>
+                </div>
+              ))}
+              <div className="flex items-center justify-between rounded-lg border-2 border-primary/30 bg-primary/5 px-3 py-2">
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Total
+                </span>
+                <span className="text-xl font-bold tabular-nums text-primary">
+                  {fmt(total)} DH
+                </span>
+              </div>
+            </div>
+
+            <div className="hidden overflow-x-auto md:block">
+
               <table className="w-full text-sm">
                 <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
@@ -411,7 +574,7 @@ function MutuelleDetailPage() {
 
               </table>
             </div>
-            {isAdmin && (
+            {isAdmin && (!frozen || existingFacture) && (
               <div className="flex justify-end border-t border-border px-4 py-3">
                 <Button
                   size="sm"
@@ -420,7 +583,7 @@ function MutuelleDetailPage() {
                 >
                   <FileText className="mr-1.5 h-3.5 w-3.5" />
                   {existingFacture
-                    ? row.statut === "livree"
+                    ? frozen || row.statut === "livree"
                       ? `Voir Facture ${existingFacture.numero_facture}`
                       : `Voir/Modifier Facture ${existingFacture.numero_facture}`
                     : "Créer Facture"}
@@ -428,9 +591,10 @@ function MutuelleDetailPage() {
               </div>
             )}
           </div>
+          )}
 
-          {isAdmin && showFactureBlock && (
-            <FactureMutuelleBlock demandeId={row.id} readOnly={row.statut === "livree"} />
+          {isAdmin && showFactureBlock && (!frozen || existingFacture) && (
+            <FactureMutuelleBlock demandeId={row.id} readOnly={row.statut === "livree" || frozen} />
           )}
 
 
@@ -475,7 +639,7 @@ function MutuelleDetailPage() {
                 <StatutBadge statut={row.statut} />
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {isAdmin && row.statut !== "en_attente" && (
+                {!frozen && (isAdmin || (role === "agent_vente" && row.created_by === user?.id)) && row.statut !== "en_attente" && (
                   <Button
                     size="sm"
                     variant="outline"
@@ -485,7 +649,8 @@ function MutuelleDetailPage() {
                     📎 Ajouter justificatifs
                   </Button>
                 )}
-                {isAdmin && row.statut !== "livree" && (
+
+                {!frozen && isAdmin && row.statut !== "livree" && (
                   <>
                     {row.statut === "en_attente" ? (
                       <Button
@@ -521,7 +686,7 @@ function MutuelleDetailPage() {
                   </span>
                 )}
               </div>
-              {canEdit && (
+              {canLivrer && (
                 <MutuelleLivraisonToggle id={row.id} livree={!!row.livree} canEdit statut={row.statut} />
               )}
             </div>
@@ -541,8 +706,12 @@ function MutuelleDetailPage() {
           </div>
 
           {(isAdmin || role === "agent_vente") && (
-            <MutuelleJustifsBlock demandeId={row.id} readOnly={!isAdmin} />
+            <MutuelleJustifsBlock
+              demandeId={row.id}
+              readOnly={frozen || !(isAdmin || (role === "agent_vente" && row.created_by === user?.id))}
+            />
           )}
+
 
           {/* Historique */}
           <div className="rounded-xl border border-border bg-card p-4">
@@ -607,15 +776,18 @@ function MutuelleDetailPage() {
           open={printOpen}
           onOpenChange={setPrintOpen}
           numeroDemande={row.numero_demande}
+          demandeId={row.id}
           clientOrigineNom={row.clients?.nom_complet ?? null}
           clientOrigineDateNaissance={row.clients?.date_naissance ?? null}
           beneficiaireNom={row.beneficiaire_nom ?? null}
           beneficiaireDateNaissance={row.beneficiaire_date_naissance ?? null}
           beneficiaireOrganisme={row.beneficiaire_organisme ?? null}
+          clientTelephone={(row.clients as any)?.telephone ?? null}
           organisme={row.organisme}
           source={row.source_correction}
           statut={row.statut}
           createdAt={row.created_at}
+          createdByName={row.created_by_personnel?.name ?? null}
           dette={dette}
           commandes={links.map((l) => ({
             numero_commande: l.commandes?.numero_commande ?? null,
@@ -651,6 +823,39 @@ function MutuelleDetailPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <AlertDialog open={scanLivraisonOpen} onOpenChange={setScanLivraisonOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmer la livraison ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Marquer la demande {row?.numero_demande ?? ""}
+              {row?.clients?.nom_complet ? ` — ${row.clients.nom_complet}` : ""}
+              {" "}comme livrée au client ?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              disabled={scanLivraisonMut.isPending}
+              onClick={() =>
+                navigate({ to: "/dashboard/mutuelles/$id", params: { id }, search: {}, replace: true })
+              }
+            >
+              Annuler
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={scanLivraisonMut.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                scanLivraisonMut.mutate();
+              }}
+            >
+              Confirmer la livraison
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
 
       <MarkRemplieDialog
         open={markOpen}

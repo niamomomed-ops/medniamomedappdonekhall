@@ -7,9 +7,12 @@ import {
   MessageCircle,
   PackageCheck,
   CheckCircle2,
+  Download,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { CopyMessageButton } from "@/components/CopyMessageButton";
+
 import {
   Dialog,
   DialogContent,
@@ -30,6 +33,7 @@ import {
   type ReclamationDetail,
 } from "@/lib/whatsapp-reclamation";
 import { useAuth } from "@/lib/auth";
+import { useAddon } from "@/hooks/useAddon";
 import { useEntreprise } from "@/hooks/useEntreprise";
 
 type Props = {
@@ -42,6 +46,7 @@ function normalizePhone(raw: string): string {
 
 export function ReclamationBlock({ commande }: Props) {
   const { role } = useAuth();
+  const { enabled: montageBoost } = useAddon("autoriser_agent_montage");
   const { entreprise } = useEntreprise();
   const qc = useQueryClient();
   const doMarkSent = useServerFn(markReclamationSent);
@@ -55,7 +60,10 @@ export function ReclamationBlock({ commande }: Props) {
   const detail = (commande.reclamation_detail ?? {}) as ReclamationDetail;
   const sent = Boolean(commande.reclamation_sent_at);
   const summary = reclamationSummary(detail);
-  const canManage = role === "admin" || role === "agent_vente";
+  const canManage =
+    role === "admin" ||
+    role === "agent_vente" ||
+    (role === "agent_montage" && montageBoost);
   const canResolve = role === "admin" || role === "agent_montage";
 
   const fournisseur = commande.fournisseurs ?? null;
@@ -97,7 +105,7 @@ export function ReclamationBlock({ commande }: Props) {
       toast.error("Aucun numéro WhatsApp pour ce fournisseur");
       return;
     }
-    const url = `https://wa.me/${normalizePhone(fournisseurPhone)}?text=${encodeURIComponent(message)}`;
+    const url = `https://api.whatsapp.com/send?phone=${normalizePhone(fournisseurPhone)}&text=${encodeURIComponent(message)}`;
     window.open(url, "_blank", "noopener,noreferrer");
     setWaOpen(false);
   };
@@ -161,6 +169,14 @@ export function ReclamationBlock({ commande }: Props) {
                         </span>
                       )}
                     </Button>
+                    <CopyMessageButton
+                      variant="outline"
+                      title="Copier le message"
+                      getMessage={() =>
+                        buildReclamationMessage(commande, detail, entreprise?.nom ?? null)
+                      }
+                    />
+
                     {!sent && (
                       <Button
                         size="sm"
@@ -186,6 +202,44 @@ export function ReclamationBlock({ commande }: Props) {
                   </Button>
                 )}
               </div>
+
+              {commande.reclamation_justif_url && (
+                <div className="rounded-md border border-border bg-background p-2">
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <p className="text-xs font-medium text-muted-foreground">
+                      Photo justificative
+                    </p>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const { downloadUrlAsFile } = await import("@/lib/download-blob");
+                          await downloadUrlAsFile(
+                            commande.reclamation_justif_url,
+                            `reclamation-${commande.id}.jpg`,
+                          );
+                        } catch (e) {
+                          toast.error((e as Error).message);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs font-medium hover:bg-muted"
+                    >
+                      <Download className="h-3 w-3" /> Télécharger
+                    </button>
+                  </div>
+                  <a
+                    href={commande.reclamation_justif_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <img
+                      src={commande.reclamation_justif_url}
+                      alt="Photo réclamation"
+                      className="max-h-64 rounded-md border border-border object-contain"
+                    />
+                  </a>
+                </div>
+              )}
             </div>
           </div>
         </CardContent>

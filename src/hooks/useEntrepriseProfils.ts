@@ -10,6 +10,8 @@ export type EntrepriseProfil = {
   logo_url: string | null;
   telephone: string | null;
   whatsapp: string | null;
+  telephone_magasin: string | null;
+  whatsapp_magasin: string | null;
   email: string | null;
   site_web: string | null;
   adresse: string | null;
@@ -61,12 +63,15 @@ export function profilToEntreprise(p: EntrepriseProfil): Entreprise {
     slogan: p.slogan,
     telephone: p.telephone,
     whatsapp: p.whatsapp,
+    telephone_magasin: p.telephone_magasin,
+    whatsapp_magasin: p.whatsapp_magasin,
     email: p.email,
     site_web: p.site_web,
     adresse: p.adresse,
     ville: null,
     code_postal: null,
     logo_url: p.logo_url,
+    favicon_url: null,
     horaires: DEFAULT_HORAIRES,
     couleur_principale: p.couleur_principale,
     ice: p.ice,
@@ -85,18 +90,30 @@ export function profilToEntreprise(p: EntrepriseProfil): Entreprise {
  * — sinon, profil par défaut
  * — sinon, fallback sur la table entreprise existante
  */
-export function useResolvedEntreprise() {
+export function useResolvedEntreprise(opts?: { autoDefault?: boolean }) {
+  const autoDefault = opts?.autoDefault ?? true;
   const { entreprise } = useEntreprise();
   const { data: profils = [], isLoading } = useEntrepriseProfils();
   const defaultProfil = profils.find((p) => p.is_default) ?? profils[0] ?? null;
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!autoDefault) return;
     if (!selectedId && defaultProfil) setSelectedId(defaultProfil.id);
-  }, [defaultProfil, selectedId]);
+  }, [defaultProfil, selectedId, autoDefault]);
 
-  const selected = profils.find((p) => p.id === selectedId) ?? defaultProfil;
-  const active: Entreprise | null = selected ? profilToEntreprise(selected) : entreprise;
+  // Quand autoDefault=false et rien de choisi : on n'active AUCUN profil
+  // (le sélecteur reste vide et l'impression est bloquée côté UI).
+  const selected = selectedId
+    ? profils.find((p) => p.id === selectedId) ?? null
+    : autoDefault
+      ? defaultProfil
+      : null;
+  const active: Entreprise | null = selected
+    ? profilToEntreprise(selected)
+    : autoDefault
+      ? entreprise
+      : null;
 
   return {
     active,

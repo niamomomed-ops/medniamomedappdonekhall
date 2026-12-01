@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireNotFrozen } from "@/integrations/supabase/freeze-middleware";
+import { getEffectiveRoles } from "@/lib/server-roles";
 
 export type NotificationType =
   | "casse_montage"
@@ -8,7 +10,9 @@ export type NotificationType =
   | "transition"
   | "mutuelle_demande"
   | "mutuelle_remplie"
-  | "commande_supprimee";
+  | "commande_supprimee"
+  | "monture_demande"
+  | "commande_modifiee";
 
 export type NotificationRow = {
   id: string;
@@ -78,17 +82,28 @@ export const listNotifications = createServerFn({ method: "GET" })
     ) as string[];
     const roleByUser = new Map<string, string>();
     if (creatorIds.length > 0) {
-      const { data: roles } = await sb
-        .from("user_roles")
-        .select("user_id, role")
-        .in("user_id", creatorIds);
+      const [{ data: roles }, { data: pers }] = await Promise.all([
+        sb.from("user_roles").select("user_id, role").in("user_id", creatorIds),
+        sb.from("personnel").select("id, role, status").in("id", creatorIds),
+      ]);
       for (const r of roles ?? []) roleByUser.set(r.user_id, r.role);
+      for (const p of pers ?? []) {
+        if (!roleByUser.has(p.id) && p.status === "active" && p.role) {
+          roleByUser.set(p.id, p.role);
+        }
+      }
     }
-    const { data: myRoles } = await sb
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", context.userId);
-    const viewerRole: string | null = myRoles?.[0]?.role ?? null;
+    const effectiveRoles = await getEffectiveRoles(sb, context.userId);
+    const viewerRole: string | null =
+      effectiveRoles.includes("admin")
+        ? "admin"
+        : effectiveRoles.includes("agent_vente")
+          ? "agent_vente"
+          : effectiveRoles.includes("agent_montage")
+            ? "agent_montage"
+            : effectiveRoles.includes("imprimeur")
+              ? "imprimeur"
+              : null;
 
     visible = visible.filter((n: any) => {
       // Pas d'auto-notification
@@ -106,6 +121,66 @@ export const listNotifications = createServerFn({ method: "GET" })
       }
       return true;
     });
+
+    // P72 — Filtrage par ownership selon le rôle
+    if (viewerRole === "agent_vente" || viewerRole === "agent_montage") {
+      const cmdIds = Array.from(
+        new Set(visible.map((n: any) => n.commande_id).filter(Boolean)),
+      ) as string[];
+      const mutIds = Array.from(
+        new Set(visible.map((n: any) => n.mutuelle_demande_id).filter(Boolean)),
+      ) as string[];
+
+      const cmdInfo = new Map<string, { created_by: string | null; status: string | null }>();
+      if (cmdIds.length > 0) {
+        const { data: cmds } = await sb
+          .from("commandes")
+          .select("id, created_by, status")
+          .in("id", cmdIds);
+        for (const c of cmds ?? []) {
+          cmdInfo.set(c.id, { created_by: c.created_by ?? null, status: c.status ?? null });
+        }
+      }
+      const mutOwner = new Map<string, string | null>();
+      if (mutIds.length > 0) {
+        const { data: muts } = await sb
+          .from("demandes_mutuelles")
+          .select("id, created_by")
+          .in("id", mutIds);
+        for (const m of muts ?? []) mutOwner.set(m.id, m.created_by ?? null);
+      }
+
+      const MONTAGE_STATUSES = new Set(["verre_recu", "en_montage", "casse", "reclamation"]);
+
+      visible = visible.filter((n: any) => {
+        if (n.target_user_id && n.target_user_id === context.userId) return true;
+        if (viewerRole === "agent_vente") {
+          if (n.commande_id) {
+            const info = cmdInfo.get(n.commande_id);
+            if (info && info.created_by === context.userId) return true;
+          }
+          if (n.mutuelle_demande_id) {
+            if (mutOwner.get(n.mutuelle_demande_id) === context.userId) return true;
+          }
+          return false;
+        }
+        // agent_montage
+        if (n.commande_id) {
+          const info = cmdInfo.get(n.commande_id);
+          // Infos modifiées : visible dès que la commande est commandée.
+          if (
+            n.type === "commande_modifiee" &&
+            info?.status &&
+            info.status !== "commande_creee"
+          ) {
+            return true;
+          }
+          if (info && info.status && MONTAGE_STATUSES.has(info.status)) return true;
+        }
+        return false;
+      });
+    }
+
 
     const ids = visible.map((n: any) => n.id);
     let readSet = new Set<string>();
@@ -132,7 +207,7 @@ export const listNotifications = createServerFn({ method: "GET" })
 
 /** Marque une notification comme lue. */
 export const markNotificationRead = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireNotFrozen])
   .inputValidator((input) =>
     z.object({ id: z.string().uuid() }).parse(input),
   )
@@ -150,7 +225,7 @@ export const markNotificationRead = createServerFn({ method: "POST" })
 
 /** Marque toutes les notifications visibles comme lues. */
 export const markAllNotificationsRead = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireNotFrozen])
   .handler(async ({ context }) => {
     const sb = context.supabase as any;
     const { data: notifs } = await sb

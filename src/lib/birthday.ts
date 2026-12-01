@@ -13,7 +13,7 @@ export function getPrenom(nomComplet: string): string {
 export function buildBirthdayMessage(nomComplet: string): string {
   const prenom = getPrenom(nomComplet);
   return `🎂 Joyeux anniversaire ${prenom} !
-نتمنى لك عيد ميلاد سعيد وسنة مليئة بالصحة والسعادة 🎉
+نتمنى لكم عيد ميلاد سعيد وسنة مليئة بالصحة والسعادة 🎉
 — Maison d'Optométrie KHALLOUKI`;
 }
 
@@ -23,7 +23,7 @@ export function buildWhatsappBirthdayUrl(
   nomComplet: string,
 ): string | null {
   const raw = (whatsapp && whatsapp.trim()) || (telephone && telephone.trim()) || "";
-  const phone = raw.replace(/[^\d+]/g, "").replace(/^\+/, "");
+  const phone = raw.replace(/\D/g, "");
   if (!phone) return null;
-  return `https://wa.me/${phone}?text=${encodeURIComponent(buildBirthdayMessage(nomComplet))}`;
+  return `https://api.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(buildBirthdayMessage(nomComplet))}`;
 }

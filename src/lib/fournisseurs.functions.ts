@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireNotFrozen } from "@/integrations/supabase/freeze-middleware";
 
 async function assertAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase
@@ -57,7 +58,7 @@ export const listFournisseursForSelect = createServerFn({ method: "GET" })
   });
 
 export const createFournisseur = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireNotFrozen])
   .inputValidator((input) => fournisseurInput.parse(input))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
@@ -76,7 +77,7 @@ export const createFournisseur = createServerFn({ method: "POST" })
   });
 
 export const updateFournisseur = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireNotFrozen])
   .inputValidator((input) =>
     fournisseurInput.extend({ id: z.string().uuid() }).parse(input),
   )
@@ -95,12 +96,30 @@ export const updateFournisseur = createServerFn({ method: "POST" })
   });
 
 export const deleteFournisseur = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireNotFrozen])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const sb = context.supabase as any;
     const { error } = await sb.from("fournisseurs").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+  export const setDefaultFournisseur = createServerFn({ method: "POST" })
+  .middleware([requireNotFrozen])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const sb = context.supabase as any;
+    const { error: e1 } = await sb
+      .from("fournisseurs")
+      .update({ is_default: false })
+      .eq("is_default", true);
+    if (e1) throw new Error(e1.message);
+    const { error: e2 } = await sb
+      .from("fournisseurs")
+      .update({ is_default: true })
+      .eq("id", data.id);
+    if (e2) throw new Error(e2.message);
     return { ok: true };
   });

@@ -1,7 +1,25 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "tanstack-start-app",
+  "name": "khallapp",
   "compatibility_date": "2025-09-24",
   "compatibility_flags": ["nodejs_compat"],
-  "main": "src/server.ts",
+  "main": ".output/server/index.mjs",
+  "assets": {
+    "directory": ".output/public",
+    "binding": "ASSETS"
+  },
+  "no_bundle": true,
+  "rules": [
+    {
+      "type": "ESModule",
+      "globs": ["**/*.mjs", "**/*.js"]
+    }
+  ],
+  "vars": {
+    "SUPABASE_URL": "https://gbkdgfsooxgzggemtisf.supabase.co",
+    "SUPABASE_PROJECT_ID": "gbkdgfsooxgzggemtisf",
+    "VITE_SUPABASE_URL": "https://gbkdgfsooxgzggemtisf.supabase.co",
+    "VITE_SUPABASE_PROJECT_ID": "gbkdgfsooxgzggemtisf",
+    "VITE_SUPABASE_PUBLISHABLE_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdia2RnZnNvb3hnemdnZW10aXNmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODExOTM0MTAsImV4cCI6MjA5Njc2OTQxMH0.rjzv9tJKNXIpoxmFmowcBD-dIpQ6cvMRjs9XnTsDc5s"
+  }
 }

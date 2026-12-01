@@ -55,6 +55,7 @@ const fmtSigned2 = (n: number | null | undefined): string => {
 };
 
 const fmtDate = (iso: string): string => {
+  if (!iso) return "\u00a0\u00a0\u00a0\u00a0\u00a0/\u00a0\u00a0\u00a0\u00a0\u00a0/\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0";
   const [y, m, d] = iso.split("-");
   return `${d}/${m}/${y}`;
 };
@@ -112,24 +113,26 @@ function fiscalLine(p: FactureMutuellePrintData["profil"]): string {
 function commonStyles(color: string): string {
   return `
   @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&display=swap');
-  @page { size: A4 portrait; margin: 14mm 12mm; }
+  @page { size: A4 portrait; margin: 8mm 10mm; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: #fff; color: #111; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 11pt; }
+  html, body { margin: 0; padding: 0; background: #fff; color: #111; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 10pt; }
   .toolbar { padding: 10px; text-align: center; background: #f3f4f6; }
   .toolbar button { padding: 8px 18px; font-size: 14px; border: none; border-radius: 6px; background: ${color}; color: #fff; cursor: pointer; }
   .toolbar button + button { margin-left: 8px; background: #6b7280; }
-  .sheet { max-width: 186mm; margin: 0 auto; padding: 8mm; background: #fff; }
+  .sheet { width: 190mm; max-height: 281mm; overflow: hidden; margin: 0 auto; padding: 2mm; background: #fff; page-break-after: avoid; page-break-inside: avoid; }
+  .sheet, .sheet * { page-break-inside: avoid; }
   h1, h2, h3 { margin: 0; }
   table { width: 100%; border-collapse: collapse; }
   .num { font-variant-numeric: tabular-nums; }
   .right { text-align: right; }
   .muted { color: #555; }
-  hr.sep { border: none; border-top: 1px solid #222; margin: 6mm 0; }
-  hr.thin { border: none; border-top: 1px solid #bbb; margin: 4mm 0; }
+  hr.sep { border: none; border-top: 1px solid #222; margin: 3mm 0; }
+  hr.thin { border: none; border-top: 1px solid #bbb; margin: 2mm 0; }
 
   /* Handwritten values */
   .hw { font-family: 'Caveat', cursive; font-weight: 600; font-size: 18pt; color: #0b3d91; line-height: 1.2; }
   .hw-sm { font-family: 'Caveat', cursive; font-weight: 600; font-size: 15pt; color: #0b3d91; }
+  .hw-md { font-family: 'Caveat', cursive; font-weight: 600; font-size: 17pt; color: #0b3d91; }
   .hw-lg { font-family: 'Caveat', cursive; font-weight: 700; font-size: 22pt; color: #0b3d91; }
 
   /* Stamp "Payée en espèce" */
@@ -167,15 +170,16 @@ function commonStyles(color: string): string {
   .inpe-stamp .l1 { display: block; font-size: 12pt; }
   .inpe-stamp .l2 { display: block; font-size: 14pt; margin-top: 1px; }
 
-  .verre-block { margin-top: 4mm; }
-  .verre-block .row { display: flex; gap: 10px; align-items: baseline; margin: 3mm 0; }
-  .verre-block .lbl { min-width: 70px; font-weight: 600; color: #333; font-size: 11pt; }
+  .verre-block { margin-top: 2mm; }
+  .verre-block .row { display: flex; gap: 6px; align-items: baseline; margin: 1.5mm 0; }
+  .verre-block .lbl { min-width: 70px; font-weight: 600; color: #333; font-size: 10.5pt; }
 
   .total-box { border: 2px solid ${color}; padding: 8px 12px; border-radius: 6px; }
 
   @media print {
     .toolbar { display: none; }
-    .sheet { max-width: none; padding: 0; }
+    .sheet { max-width: none; max-height: none; padding: 0; }
+    html, body { height: auto; }
   }
   `;
 }
@@ -197,24 +201,24 @@ function verreBlock(d: FactureMutuellePrintData): string {
 function totalsBlock(d: FactureMutuellePrintData, color: string): string {
   const showInpe = d.show_code_inpe !== false && d.profil.code_inpe;
   return `
-  <table style="margin-top:6mm;">
+  <table style="margin-top:3mm;">
     <tbody>
-      <tr><td class="muted">Prix Monture</td><td class="right num hw-sm">${fmtMoney(d.prix_monture)} DH</td></tr>
-      <tr><td class="muted">Prix Verre</td><td class="right num hw-sm">${fmtMoney(d.prix_verre)} DH</td></tr>
+      <tr><td class="muted">Prix Monture</td><td class="right num hw-md">${fmtMoney(d.prix_monture)} DH</td></tr>
+      <tr><td class="muted">Prix Verre</td><td class="right num hw-md">${fmtMoney(d.prix_verre)} DH</td></tr>
       <tr><td colspan="2"><hr class="thin" /></td></tr>
       <tr>
         <td style="font-weight:700;font-size:13pt;">TOTAL TTC</td>
         <td class="right num hw-lg" style="color:${color};">${fmtMoney(d.total)} DH</td>
       </tr>
-      ${showInpe ? `<tr><td colspan="2" class="right" style="padding-top:4mm;">
+      ${showInpe ? `<tr><td colspan="2" class="right" style="padding-top:2mm;">
         <span class="inpe-stamp"><span class="l1">Code INPE</span><span class="l2">${esc(d.profil.code_inpe)}</span></span>
       </td></tr>` : ""}
     </tbody>
   </table>
-  <p style="margin-top:5mm;"><span class="muted">Arrêtée la présente facture à la somme de :</span><br/>
+  <p style="margin-top:2mm;"><span class="muted">Arrêtée la présente facture à la somme de :</span><br/>
     <span class="hw">« ${esc(d.montant_lettres)} »</span>
   </p>
-  ${d.payee_espece ? `<div style="margin-top:6mm;"><span class="stamp">Payée en espèce</span></div>` : ""}
+  ${d.payee_espece ? `<div style="margin-top:3mm;"><span class="stamp">Payée en espèce</span></div>` : ""}
   `;
 }
 
@@ -230,8 +234,8 @@ function templateKhallouki(d: FactureMutuellePrintData, color: string, logoUrl: 
         </td>
         <td style="vertical-align:top;text-align:right;">
           <h1 style="font-size:18pt;color:${color};">${esc(p.nom ?? "")}</h1>
-          ${p.slogan ? `<p class="muted" style="margin-top:2px;">${esc(p.slogan)}</p>` : ""}
-          ${p.adresse ? `<p style="margin-top:4px;font-size:10pt;">${esc(p.adresse)}</p>` : ""}
+          ${p.slogan ? `<p style="margin-top:2px;font-weight:700;font-size:13pt;color:#333;">${esc(p.slogan)}</p>` : ""}
+          ${p.adresse ? `<p style="margin-top:3px;font-size:10pt;">${esc(p.adresse)}</p>` : ""}
           ${p.telephone ? `<p style="margin-top:2px;font-size:10pt;">Tél : ${esc(p.telephone)}</p>` : ""}
           <p class="muted" style="margin-top:2px;font-size:9pt;">${esc(fiscalLine(p))}</p>
         </td>
@@ -246,7 +250,7 @@ function templateKhallouki(d: FactureMutuellePrintData, color: string, logoUrl: 
       </tr>
     </table>
 
-    <p style="margin-top:6mm;"><span class="muted">Nom client :</span> <span class="hw">${esc(clientName)}</span></p>
+    <p style="margin-top:3mm;"><span class="muted">Nom client :</span> <span class="hw">${esc(clientName)}</span></p>
 
     <hr class="thin" />
     ${verreBlock(d)}
@@ -273,32 +277,32 @@ function templateCabinet(d: FactureMutuellePrintData, color: string, logoUrl: st
       <tr>
         <td style="vertical-align:top;">
           <h1 style="font-size:20pt;color:${color};letter-spacing:0.5px;">${esc(p.nom ?? "")}</h1>
-          ${p.slogan ? `<p class="muted">${esc(p.slogan)}</p>` : ""}
+          ${p.slogan ? `<p style="font-weight:700;font-size:13pt;color:#333;margin-top:2px;">${esc(p.slogan)}</p>` : ""}
         </td>
         <td style="width:40%;vertical-align:top;text-align:right;">
           ${logoUrl ? `<img src="${esc(logoUrl)}" alt="logo" style="max-height:120px;max-width:240px;object-fit:contain;" />` : ""}
         </td>
       </tr>
     </table>
-    <p style="font-size:10pt;margin-top:3mm;">
+    <p style="font-size:10pt;margin-top:2mm;">
       ${p.adresse ? esc(p.adresse) : ""}${p.telephone ? ` — Tél : ${esc(p.telephone)}` : ""}
     </p>
     <p class="muted" style="font-size:9pt;">${esc(fiscalLine(p))}</p>
     <hr class="sep" />
 
-    <table style="margin-bottom:5mm;">
+    <table style="margin-bottom:3mm;">
       <tr>
         <td><b>Facture N°</b> <span class="hw">${esc(d.numero_facture)}</span></td>
         <td class="right"><b>Date :</b> <span class="hw">${esc(fmtDate(d.date_facture))}</span></td>
       </tr>
       <tr>
-        <td colspan="2" style="padding-top:3mm;">
+        <td colspan="2" style="padding-top:2mm;">
           <b>Nom client :</b> <span class="hw">${esc(clientName)}</span>
         </td>
       </tr>
     </table>
 
-    <h3 style="margin-bottom:3mm;color:${color};">Correction optique</h3>
+    <h3 style="margin-bottom:2mm;color:${color};">Correction optique</h3>
     ${verreBlock(d)}
 
     ${totalsBlock(d, color)}
@@ -328,11 +332,15 @@ ${body}
 }
 
 export function openFactureMutuellePrint(html: string) {
-  const w = window.open("", "_blank", "width=900,height=1000");
-  if (!w) return;
-  w.document.open();
-  w.document.write(html);
-  w.document.close();
+  // Lazy import — this file is imported from client bundles that must not
+  // pay for QZ Tray unless someone actually prints.
+  void import("@/lib/print/print").then(({ printDocument }) =>
+    printDocument({
+      kind: "facture",
+      html,
+      fallbackWindow: { width: 900, height: 1000 },
+    }),
+  );
 }
 
 export function pickTemplate(profilNom: string | null | undefined): "khallouki" | "cabinet" {

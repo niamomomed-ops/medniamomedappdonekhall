@@ -17,6 +17,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PhoneInput } from "@/components/PhoneInput";
+import { formatPhoneDisplay } from "@/lib/phone";
 import {
   Dialog,
   DialogContent,
@@ -38,6 +40,8 @@ type FormState = {
   logo_url: string;
   telephone: string;
   whatsapp: string;
+  telephone_magasin: string;
+  whatsapp_magasin: string;
   email: string;
   site_web: string;
   adresse: string;
@@ -58,6 +62,8 @@ const EMPTY: FormState = {
   logo_url: "",
   telephone: "",
   whatsapp: "",
+  telephone_magasin: "",
+  whatsapp_magasin: "",
   email: "",
   site_web: "",
   adresse: "",
@@ -79,6 +85,8 @@ function toForm(p: EntrepriseProfil): FormState {
     logo_url: p.logo_url ?? "",
     telephone: p.telephone ?? "",
     whatsapp: p.whatsapp ?? "",
+    telephone_magasin: p.telephone_magasin ?? "",
+    whatsapp_magasin: p.whatsapp_magasin ?? "",
     email: p.email ?? "",
     site_web: p.site_web ?? "",
     adresse: p.adresse ?? "",
@@ -276,7 +284,7 @@ function ProfilCard({
             <p className="truncate text-xs text-muted-foreground">{profil.slogan}</p>
           )}
           {profil.telephone && (
-            <p className="truncate text-xs text-muted-foreground">📞 {profil.telephone}</p>
+            <p className="truncate text-xs text-muted-foreground">📞 {formatPhoneDisplay(profil.telephone)}</p>
           )}
         </div>
       </div>
@@ -372,6 +380,8 @@ function ProfilFormDialog({
         logo_url: form.logo_url.trim() || null,
         telephone: form.telephone.trim() || null,
         whatsapp: form.whatsapp.trim() || null,
+        telephone_magasin: form.telephone_magasin.trim() || null,
+        whatsapp_magasin: form.whatsapp_magasin.trim() || null,
         email: form.email.trim() || null,
         site_web: form.site_web.trim() || null,
         adresse: form.adresse.trim() || null,
@@ -505,8 +515,22 @@ function ProfilFormDialog({
           <section className="space-y-3">
             <h3 className="text-sm font-semibold">Contact</h3>
             <div className="grid gap-3 sm:grid-cols-2">
-              <FieldText label="Téléphone" value={form.telephone} onChange={(v) => update("telephone", v)} />
-              <FieldText label="WhatsApp" value={form.whatsapp} onChange={(v) => update("whatsapp", v)} />
+              <div className="space-y-1.5">
+                <Label>Téléphone</Label>
+                <PhoneInput value={form.telephone} onChange={(v) => update("telephone", v)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>WhatsApp</Label>
+                <PhoneInput value={form.whatsapp} onChange={(v) => update("whatsapp", v)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Téléphone magasin</Label>
+                <PhoneInput value={form.telephone_magasin} onChange={(v) => update("telephone_magasin", v)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>WhatsApp magasin</Label>
+                <PhoneInput value={form.whatsapp_magasin} onChange={(v) => update("whatsapp_magasin", v)} />
+              </div>
               <FieldText label="Email" value={form.email} onChange={(v) => update("email", v)} />
               <FieldText label="Site web" value={form.site_web} onChange={(v) => update("site_web", v)} />
               <div className="sm:col-span-2">
@@ -572,15 +596,21 @@ function FieldText({
   label,
   value,
   onChange,
+  type = "text",
+  inputMode,
+  maxLength,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
+  type?: string;
+  inputMode?: "numeric" | "text" | "tel" | "email" | "url" | "decimal" | "search" | "none";
+  maxLength?: number;
 }) {
   return (
     <div className="space-y-1.5">
       <Label>{label}</Label>
-      <Input value={value} onChange={(e) => onChange(e.target.value)} />
+      <Input type={type} inputMode={inputMode} maxLength={maxLength} value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }

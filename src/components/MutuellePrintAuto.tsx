@@ -1,6 +1,6 @@
 import { useAuth } from "@/lib/auth";
 import { useEntreprise } from "@/hooks/useEntreprise";
-import { MutuellePrintDialog } from "@/components/MutuellePrintDialog";
+import { MutuellePrintDialog, type SansCommandeInfo } from "@/components/MutuellePrintDialog";
 import { MutuelleAdminPrintDialog } from "@/components/MutuelleAdminPrintDialog";
 
 type Cmd = {
@@ -14,18 +14,23 @@ type Props = {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   numeroDemande: string;
+  demandeId?: string;
   clientOrigineNom: string | null;
   clientOrigineDateNaissance: string | null;
   beneficiaireNom: string | null;
   beneficiaireDateNaissance: string | null;
   beneficiaireOrganisme: string | null;
+  clientTelephone?: string | null;
   organisme: string | null;
   source: "interne" | "externe" | "mixte";
   statut: "en_attente" | "remplie" | "livree";
   createdAt: string;
+  createdByName?: string | null;
   dette: number;
   commandes: Cmd[];
   total: number;
+  sansCommande?: SansCommandeInfo | null;
+  hideProfilSelector?: boolean;
 };
 
 function calcAge(d: string | null): number | null {
@@ -53,7 +58,10 @@ export function MutuellePrintAuto(props: Props) {
         onOpenChange={props.onOpenChange}
         entreprise={entreprise}
         numeroDemande={props.numeroDemande}
+        demandeId={props.demandeId}
         beneficiaireNom={nom}
+
+
         beneficiaireAge={age}
         beneficiaireOrganisme={org}
         hasBeneficiaire={hasBeneficiaire}
@@ -63,6 +71,8 @@ export function MutuellePrintAuto(props: Props) {
         createdAt={props.createdAt}
         commandes={props.commandes}
         total={props.total}
+        sansCommande={props.sansCommande}
+        hideProfilSelector={props.hideProfilSelector}
       />
     );
   }
@@ -73,8 +83,10 @@ export function MutuellePrintAuto(props: Props) {
       onOpenChange={props.onOpenChange}
       magasinNom={entreprise?.nom ?? null}
       numeroDemande={props.numeroDemande}
+      demandeId={props.demandeId}
       clientNom={nom}
       clientAge={age}
+      clientTelephone={props.clientTelephone}
       organisme={org}
       source={props.source}
       dette={props.dette}
@@ -82,6 +94,8 @@ export function MutuellePrintAuto(props: Props) {
       total={props.total}
       hasBeneficiaire={hasBeneficiaire}
       clientOrigineNom={props.clientOrigineNom}
+      sansCommande={props.sansCommande}
+      createdByName={props.createdByName}
     />
   );
 }

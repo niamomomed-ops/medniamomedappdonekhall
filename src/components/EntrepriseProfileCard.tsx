@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
+import { PhoneInput } from "@/components/PhoneInput";
 import { useAuth } from "@/lib/auth";
 import {
   DEFAULT_HORAIRES,
@@ -33,12 +34,15 @@ type FormState = {
   couleur_principale: string;
   telephone: string;
   whatsapp: string;
+  telephone_magasin: string;
+  whatsapp_magasin: string;
   email: string;
   site_web: string;
   adresse: string;
   ville: string;
   code_postal: string;
   logo_url: string;
+  favicon_url: string;
   horaires: EntrepriseHoraires;
   ice: string;
   rc: string;
@@ -54,12 +58,15 @@ function toForm(e: Entreprise | null): FormState {
     couleur_principale: e?.couleur_principale ?? "#2563EB",
     telephone: e?.telephone ?? "",
     whatsapp: e?.whatsapp ?? "",
+    telephone_magasin: (e as any)?.telephone_magasin ?? "",
+    whatsapp_magasin: (e as any)?.whatsapp_magasin ?? "",
     email: e?.email ?? "",
     site_web: e?.site_web ?? "",
     adresse: e?.adresse ?? "",
     ville: e?.ville ?? "",
     code_postal: e?.code_postal ?? "",
     logo_url: e?.logo_url ?? "",
+    favicon_url: (e as any)?.favicon_url ?? "",
     horaires: (e?.horaires as EntrepriseHoraires) ?? DEFAULT_HORAIRES,
     ice: e?.ice ?? "",
     rc: e?.rc ?? "",
@@ -90,10 +97,13 @@ export function EntrepriseProfileCard() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
+  const faviconRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState<FormState>(() => toForm(null));
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadingFav, setUploadingFav] = useState(false);
   const { data: logoPreviewUrl } = useLogoUrl(form.logo_url);
+  const { data: faviconPreviewUrl } = useLogoUrl(form.favicon_url);
 
   useEffect(() => {
     if (entreprise) setForm(toForm(entreprise));
@@ -151,6 +161,45 @@ export function EntrepriseProfileCard() {
     }
   };
 
+  const handleFavicon = async (file: File) => {
+    if (file.size > 512 * 1024) {
+      toast.error("Favicon trop volumineux (max 512 Ko)");
+      return;
+    }
+    const ext = file.name.split(".").pop() || "png";
+    const path = `favicon-${Date.now()}.${ext}`;
+    setUploadingFav(true);
+    try {
+      const { error: upErr } = await supabase.storage
+        .from("entreprise-assets")
+        .upload(path, file, { upsert: true, cacheControl: "3600" });
+      if (upErr) throw upErr;
+      update("favicon_url", path);
+
+      const payload: Record<string, unknown> = {
+        favicon_url: path,
+        updated_by: user?.id ?? null,
+        updated_at: new Date().toISOString(),
+      };
+      if (entreprise?.id) {
+        payload.id = entreprise.id;
+      } else {
+        payload.nom = form.nom.trim() || "Entreprise";
+      }
+      const { error: dbErr } = await (supabase as any)
+        .from("entreprise")
+        .upsert(payload, { onConflict: "id" });
+      if (dbErr) throw dbErr;
+
+      qc.invalidateQueries({ queryKey: ["entreprise"] });
+      toast.success("Favicon téléversé et enregistré");
+    } catch (e: any) {
+      toast.error(e?.message ?? "Échec du téléversement");
+    } finally {
+      setUploadingFav(false);
+    }
+  };
+
   const save = async () => {
     if (!form.nom.trim()) {
       toast.error("Le nom de l'entreprise est requis");
@@ -169,12 +218,15 @@ export function EntrepriseProfileCard() {
         slogan: form.slogan.trim() || null,
         telephone: form.telephone.trim() || null,
         whatsapp: form.whatsapp.trim() || null,
+        telephone_magasin: form.telephone_magasin.trim() || null,
+        whatsapp_magasin: form.whatsapp_magasin.trim() || null,
         email: form.email.trim() || null,
         site_web: form.site_web.trim() || null,
         adresse: form.adresse.trim() || null,
         ville: form.ville.trim() || null,
         code_postal: form.code_postal.trim() || null,
         logo_url: form.logo_url.trim() || null,
+        favicon_url: form.favicon_url.trim() || null,
         ice: form.ice.trim() || null,
         rc: form.rc.trim() || null,
         if_fiscal: form.if_fiscal.trim() || null,
@@ -310,15 +362,90 @@ export function EntrepriseProfileCard() {
               </div>
             </section>
 
+            {/* Bloc 2b — Favicon */}
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold">Favicon</h3>
+              <div className="flex flex-wrap items-start gap-4">
+                <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-md border bg-muted/40">
+                  {form.favicon_url && faviconPreviewUrl ? (
+                    <img
+                      src={faviconPreviewUrl}
+                      alt="Favicon"
+                      className="max-h-full max-w-full object-contain"
+                    />
+                  ) : (
+                    <ImagePlus className="h-6 w-6 text-muted-foreground" />
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <input
+                    ref={faviconRef}
+                    type="file"
+                    accept="image/png,image/x-icon,image/svg+xml,image/jpeg"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleFavicon(f);
+                      if (faviconRef.current) faviconRef.current.value = "";
+                    }}
+                  />
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => faviconRef.current?.click()}
+                      disabled={uploadingFav}
+                    >
+                      {uploadingFav ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : (
+                        <ImagePlus className="mr-2 h-4 w-4" />
+                      )}
+                      Choisir un fichier
+                    </Button>
+                    {form.favicon_url && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => update("favicon_url", "")}
+                      >
+                        <Trash2 className="mr-2 h-4 w-4" /> Retirer
+                      </Button>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    PNG, ICO, SVG — Idéalement carré (32×32 ou 64×64) — Max 512 Ko
+                  </p>
+                </div>
+              </div>
+            </section>
+
             {/* Bloc 3 — Contact */}
             <section className="space-y-3">
               <h3 className="text-sm font-semibold">Contact</h3>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Téléphone" value={form.telephone} onChange={(v) => update("telephone", v)} />
-                <Field label="WhatsApp" value={form.whatsapp} onChange={(v) => update("whatsapp", v)} />
+                <div className="space-y-1.5">
+                  <Label>Téléphone</Label>
+                  <PhoneInput value={form.telephone} onChange={(v) => update("telephone", v)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>WhatsApp</Label>
+                  <PhoneInput value={form.whatsapp} onChange={(v) => update("whatsapp", v)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Téléphone magasin</Label>
+                  <PhoneInput value={form.telephone_magasin} onChange={(v) => update("telephone_magasin", v)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>WhatsApp magasin</Label>
+                  <PhoneInput value={form.whatsapp_magasin} onChange={(v) => update("whatsapp_magasin", v)} />
+                </div>
                 <Field label="Email" type="email" value={form.email} onChange={(v) => update("email", v)} />
                 <Field label="Site web" value={form.site_web} onChange={(v) => update("site_web", v)} />
               </div>
+              <p className="text-xs text-muted-foreground">
+                Les champs « magasin » sont ceux affichés sur la carte de visite et l'entête du reçu client.
+              </p>
             </section>
 
             {/* Bloc 4 — Adresse */}
@@ -445,16 +572,20 @@ function Field({
   value,
   onChange,
   type = "text",
+  inputMode,
+  maxLength,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   type?: string;
+  inputMode?: "numeric" | "text" | "tel" | "email" | "url" | "decimal" | "search" | "none";
+  maxLength?: number;
 }) {
   return (
     <div className="space-y-1.5">
       <Label>{label}</Label>
-      <Input type={type} value={value} onChange={(e) => onChange(e.target.value)} />
+      <Input type={type} inputMode={inputMode} maxLength={maxLength} value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }

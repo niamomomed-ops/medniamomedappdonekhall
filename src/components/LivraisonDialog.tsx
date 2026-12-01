@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import {
   getCommandePaymentSummary,
+  isCaisseOpen,
   PAYMENT_MODES,
   PAYMENT_MODE_LABELS,
   type PaymentMode,
@@ -54,6 +55,7 @@ export function LivraisonDialog({
 }: Props) {
   const fetchSummary = useServerFn(getCommandePaymentSummary);
   const fetchMutuelle = useServerFn(getMutuelleForCommande);
+  const fetchCaisseOpen = useServerFn(isCaisseOpen);
   const { data: summary, isLoading } = useQuery({
     queryKey: ["commande-payment-summary", commandeId],
     queryFn: () => fetchSummary({ data: { id: commandeId! } }),
@@ -64,8 +66,16 @@ export function LivraisonDialog({
     queryFn: () => fetchMutuelle({ data: { commande_id: commandeId! } }),
     enabled: open && !!commandeId,
   });
+  const { data: caisseOuverte, isLoading: caisseLoading } = useQuery({
+    queryKey: ["caisse-open"],
+    queryFn: () => fetchCaisseOpen(),
+    enabled: open,
+    staleTime: 30_000,
+  });
+  const caisseFermee = !caisseLoading && !caisseOuverte;
 
-  const [amount, setAmount] = useState("");
+
+  const [amount, setAmount] = useState("0");
   const [mode, setMode] = useState<PaymentMode>("especes");
   const [note, setNote] = useState("");
   const [livrerMutuelle, setLivrerMutuelle] = useState(false);
@@ -73,7 +83,7 @@ export function LivraisonDialog({
   // Reset à la fermeture.
   useEffect(() => {
     if (!open) {
-      setAmount("");
+      setAmount("0");
       setMode("especes");
       setNote("");
       setLivrerMutuelle(false);
@@ -82,16 +92,21 @@ export function LivraisonDialog({
 
   const reste = summary?.reste ?? 0;
   const isFullyPaid = reste <= 0;
-  const amountNum = isFullyPaid ? 0 : Number(amount) || 0;
-  const amountInvalid = !isFullyPaid && (amountNum < 0 || amountNum > reste + 0.001);
-  const resteApresPaiement = Math.max(0, reste - amountNum);
+  const amountEmpty = !isFullyPaid && amount.trim() === "";
+  const parsedAmount = Number(amount);
+  const amountIsNumber = Number.isFinite(parsedAmount);
+  const amountNum = isFullyPaid ? 0 : parsedAmount;
+  const amountOutOfRange =
+    amountIsNumber && (parsedAmount < 0 || parsedAmount > Math.min(reste, 99_999_999) + 0.001);
+  const amountInvalid = !isFullyPaid && !amountEmpty && (!amountIsNumber || amountOutOfRange);
+  const resteApresPaiement = Math.max(0, reste - (amountIsNumber ? parsedAmount : 0));
 
   const detteInfo = useMemo(() => {
-    if (isFullyPaid) return null;
+    if (isFullyPaid || !amountIsNumber) return null;
     const diff = Math.max(0, reste - amountNum);
     if (diff <= 0) return null;
     return diff;
-  }, [reste, amountNum, isFullyPaid]);
+  }, [reste, amountNum, isFullyPaid, amountIsNumber]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -114,40 +129,47 @@ export function LivraisonDialog({
               </div>
             )}
 
-            {mutuelle && (
-              <div
-                className={
-                  mutuelle.statut === "remplie"
-                    ? "rounded-md border border-emerald-500/50 bg-emerald-500/10 p-3 text-sm font-medium text-emerald-700 dark:text-emerald-300"
-                    : "rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm font-medium text-amber-700 dark:text-amber-300"
-                }
-              >
-                <div>
-                  {mutuelle.statut === "remplie"
-                    ? `✅ Mutuelle ${mutuelle.organisme ?? ""} prête`
-                    : `⚠️ Mutuelle ${mutuelle.organisme ?? ""} en attente — non encore remplie`}
-                </div>
-                {mutuelle.statut === "remplie" && mutuelle.livree && mutuelle.livree_at && (
-                  <div className="mt-2 text-xs font-normal text-muted-foreground">
-                    Mutuelle déjà livrée le{" "}
-                    {new Date(mutuelle.livree_at).toLocaleDateString("fr-FR")} à{" "}
-                    {new Date(mutuelle.livree_at).toLocaleTimeString("fr-FR", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
+            {mutuelle && (() => {
+              const isLivree = mutuelle.statut === "livree" || !!mutuelle.livree;
+              const isPrete = !isLivree && mutuelle.statut === "remplie";
+              const isAttente = !isLivree && !isPrete;
+              return (
+                <div
+                  className={
+                    isAttente
+                      ? "rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm font-medium text-amber-700 dark:text-amber-300"
+                      : "rounded-md border border-emerald-500/50 bg-emerald-500/10 p-3 text-sm font-medium text-emerald-700 dark:text-emerald-300"
+                  }
+                >
+                  <div>
+                    {isLivree
+                      ? `✅ Mutuelle ${mutuelle.organisme ?? ""} déjà livrée`
+                      : isPrete
+                        ? `✅ Mutuelle ${mutuelle.organisme ?? ""} prête`
+                        : `⚠️ Mutuelle ${mutuelle.organisme ?? ""} en attente — non encore remplie`}
                   </div>
-                )}
-                {mutuelle.statut === "remplie" && !mutuelle.livree && (
-                  <label className="mt-2 flex items-center gap-2 text-xs font-normal text-foreground">
-                    <Checkbox
-                      checked={livrerMutuelle}
-                      onCheckedChange={(v) => setLivrerMutuelle(v === true)}
-                    />
-                    <span>Livrer la mutuelle avec cette commande ?</span>
-                  </label>
-                )}
-              </div>
-            )}
+                  {isLivree && mutuelle.livree_at && (
+                    <div className="mt-2 text-xs font-normal text-muted-foreground">
+                      Livrée le{" "}
+                      {new Date(mutuelle.livree_at).toLocaleDateString("fr-FR")} à{" "}
+                      {new Date(mutuelle.livree_at).toLocaleTimeString("fr-FR", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </div>
+                  )}
+                  {isPrete && (
+                    <label className="mt-2 flex items-center gap-2 text-xs font-normal text-foreground">
+                      <Checkbox
+                        checked={livrerMutuelle}
+                        onCheckedChange={(v) => setLivrerMutuelle(v === true)}
+                      />
+                      <span>Livrer la mutuelle avec cette commande ?</span>
+                    </label>
+                  )}
+                </div>
+              );
+            })()}
 
             <div className="rounded-lg border bg-muted/40 p-4 text-sm">
               <div className="flex items-center justify-between py-1">
@@ -168,26 +190,53 @@ export function LivraisonDialog({
               <Label htmlFor="livraison-amount">Montant encaissé maintenant</Label>
               <Input
                 id="livraison-amount"
-                type="number"
+                autoFocus
+                type="text"
                 inputMode="decimal"
-                min={0}
-                max={reste}
-                step="0.01"
+                pattern="[0-9]+([.,][0-9]{0,2})?"
+                maxLength={11}
                 value={isFullyPaid ? "0" : amount}
                 disabled={isFullyPaid}
+                onFocus={(e) => {
+                  if (Number(amount) === 0) {
+                    setAmount("");
+                    requestAnimationFrame(() => e.target.select());
+                  } else {
+                    e.target.select();
+                  }
+                }}
+                onBlur={() => {
+                  if (amount.trim() === "") setAmount("0");
+                }}
                 onChange={(e) => {
-                  setAmount(e.target.value);
+                  const next = e.target.value.replace(",", ".");
+                  if (/^\d{0,8}(?:\.\d{0,2})?$/.test(next)) {
+                    setAmount(next);
+                  }
                 }}
                 aria-invalid={amountInvalid}
               />
               {!isFullyPaid && (
-                <p className="text-xs text-muted-foreground">
-                  Reste après paiement : <span className="font-medium">{fmt(resteApresPaiement)}</span>
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs text-muted-foreground">
+                    Reste après paiement : <span className="font-medium">{fmt(resteApresPaiement)}</span>
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-6 px-2 text-xs"
+                    onClick={() => setAmount(reste.toFixed(2))}
+                  >
+                    Payer la totalité du reste
+                  </Button>
+                </div>
               )}
               {amountInvalid && (
                 <p className="text-xs text-destructive">
-                  Le montant doit être compris entre 0 et {fmt(reste)}.
+                  {!amountIsNumber
+                    ? "Saisissez un nombre valide."
+                    : `Le montant doit être compris entre 0 et ${fmt(Math.min(reste, 99_999_999))}.`}
                 </p>
               )}
             </div>
@@ -237,17 +286,18 @@ export function LivraisonDialog({
             Annuler
           </Button>
           <Button
-            disabled={isPending || isLoading || !summary || amountInvalid}
+            disabled={isPending || isLoading || !summary || amountEmpty || amountInvalid}
             onClick={() =>
+              !amountEmpty && !amountInvalid &&
               onConfirm({
-                amount: amountNum,
-                payment_mode: mode,
-                note: note.trim() ? note.trim() : null,
-                livrer_mutuelle_demande_id:
-                  livrerMutuelle && mutuelle && mutuelle.statut === "remplie" && !mutuelle.livree
-                    ? mutuelle.id
-                    : null,
-              })
+                  amount: amountNum,
+                  payment_mode: mode,
+                  note: note.trim() ? note.trim() : null,
+                  livrer_mutuelle_demande_id:
+                    livrerMutuelle && mutuelle && mutuelle.statut === "remplie" && !mutuelle.livree
+                      ? mutuelle.id
+                      : null,
+                })
             }
           >
             Confirmer la livraison

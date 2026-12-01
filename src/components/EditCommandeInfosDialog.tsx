@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Save } from "lucide-react";
+import { Save, AlertTriangle } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -12,6 +12,12 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { DateField } from "@/components/ui/date-field";
+import { Switch } from "@/components/ui/switch";
+
+import { CorrectionInput } from "@/components/CorrectionInput";
+import { EpHpInput } from "@/components/EpHpInput";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -28,19 +34,23 @@ const TYPES = ["vision_loin", "vision_pres", "double_foyer", "progressif", "lent
 
 function addSphere(baseVL: string, addition: string): string {
   if (baseVL === "" || baseVL === null || baseVL === undefined) return "";
-  const b = parseFloat(baseVL);
+  const b = parseFloat(baseVL.replace(/^\+/, ""));
   if (Number.isNaN(b)) return baseVL;
-  const a = addition === "" ? 0 : parseFloat(addition);
+  const a = addition === "" ? 0 : parseFloat(addition.replace(/^\+/, ""));
   if (Number.isNaN(a)) return baseVL;
-  return (b + a).toFixed(2);
+  const r = b + a;
+  const t = r.toFixed(2);
+  return r > 0 ? `+${t}` : t;
 }
 function subSphere(displayed: string, addition: string): string {
   if (displayed === "") return "";
-  const d = parseFloat(displayed);
+  const d = parseFloat(displayed.replace(/^\+/, ""));
   if (Number.isNaN(d)) return displayed;
-  const a = addition === "" ? 0 : parseFloat(addition);
+  const a = addition === "" ? 0 : parseFloat(addition.replace(/^\+/, ""));
   if (Number.isNaN(a)) return displayed;
-  return (d - a).toFixed(2);
+  const r = d - a;
+  const t = r.toFixed(2);
+  return r > 0 ? `+${t}` : t;
 }
 
 
@@ -57,18 +67,23 @@ function NumInput({
   value,
   onChange,
   min,
+  signed,
+  step,
 }: {
   value: string;
   onChange: (v: string) => void;
   min?: number;
+  signed?: boolean;
+  step?: number;
 }) {
   return (
-    <Input
-      type="number"
-      step="0.25"
-      min={min}
+    <CorrectionInput
       value={value}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={onChange}
+      min={min}
+      step={step}
+      allowNegative={min === undefined || min < 0}
+      showPositiveSign={signed}
     />
   );
 }
@@ -92,18 +107,27 @@ export function EditCommandeInfosDialog({
     enabled: open,
   });
 
-  const todayStr = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  
+  const dateCommandeStr = useMemo(() => {
+    const raw = commande?.date_commande ?? commande?.created_at ?? null;
+    if (!raw) return null;
+    return String(raw).slice(0, 10);
+  }, [commande?.date_commande, commande?.created_at]);
   const s = (v: any) => (v === null || v === undefined ? "" : String(v));
 
   const [type, setType] = useState<(typeof TYPES)[number] | "">("");
   const [dateLivraison, setDateLivraison] = useState("");
+  
   const [fournisseurId, setFournisseurId] = useState("");
   const [montureSource, setMontureSource] = useState<"" | "boutique" | "donnee">("");
   const [montureMarque, setMontureMarque] = useState("");
   const [montureClientProvided, setMontureClientProvided] = useState(false);
   const [typeVerres, setTypeVerres] = useState("");
+  const [verreCommandePar, setVerreCommandePar] = useState("");
   const [lentilles, setLentilles] = useState("");
   const [lentilleType, setLentilleType] = useState<"origine" | "spherique">("origine");
+  const [notes, setNotes] = useState("");
+  const [urgent, setUrgent] = useState(false);
 
   const [odSphere, setOdSphere] = useState("");
   const [odCylinder, setOdCylinder] = useState("");
@@ -136,6 +160,13 @@ export function EditCommandeInfosDialog({
       if (value !== null && value !== undefined) return s(value);
       return fallbackAllowed ? s(prescription?.[key]) : "";
     };
+    const signed = (v: string) => {
+      if (v === "") return "";
+      const n = Number(v.replace(/^\+/, ""));
+      if (!Number.isFinite(n)) return v;
+      const t = n.toFixed(2);
+      return n > 0 ? `+${t}` : t;
+    };
     setType((commande.type as any) ?? "");
     setDateLivraison(s(commande.date_livraison));
     setFournisseurId(s(commande.fournisseur_id));
@@ -143,27 +174,31 @@ export function EditCommandeInfosDialog({
     setMontureMarque(s(commande.monture_marque));
     setMontureClientProvided(Boolean(commande.monture_client_provided));
     setTypeVerres(s(commande.type_verres));
+    setVerreCommandePar(s(commande.verre_commande_par));
     setLentilles(s(commande.lentilles));
     setLentilleType((commande.lentille_type as any) ?? "origine");
+    setNotes(s(commande.notes));
+    setUrgent(Boolean(commande.urgent));
     // Base VL : si la commande est en VP, on déduit la sphère VL = sphère affichée − addition
-    const odS = snapshotOrPrescription("od_sphere", true);
-    const ogS = snapshotOrPrescription("og_sphere", true);
-    const odA = snapshotOrPrescription("od_addition", true);
-    const ogA = snapshotOrPrescription("og_addition", true);
+    const odS = signed(snapshotOrPrescription("od_sphere", true));
+    const ogS = signed(snapshotOrPrescription("og_sphere", true));
+    const odA = signed(snapshotOrPrescription("od_addition", true));
+    const ogA = signed(snapshotOrPrescription("og_addition", true));
     setOdSphere(odS);
-    setOdCylinder(snapshotOrPrescription("od_cylinder", true));
+    setOdCylinder(signed(snapshotOrPrescription("od_cylinder", true)));
     setOdAxe(snapshotOrPrescription("od_axe", true));
     setOdAddition(odA);
     setOgSphere(ogS);
-    setOgCylinder(snapshotOrPrescription("og_cylinder", true));
+    setOgCylinder(signed(snapshotOrPrescription("og_cylinder", true)));
     setOgAxe(snapshotOrPrescription("og_axe", true));
     setOgAddition(ogA);
     setOdSphereBaseVL(commande.type === "vision_pres" ? subSphere(odS, odA) : odS);
     setOgSphereBaseVL(commande.type === "vision_pres" ? subSphere(ogS, ogA) : ogS);
 
     const p = commande.progressive ?? {};
-    setEpOd(s(p.ecart_pupillaire_od));
-    setEpOg(s(p.ecart_pupillaire_og));
+    const cli = commande.clients ?? {};
+    setEpOd(cli.ep_od != null ? String(cli.ep_od) : "0");
+    setEpOg(cli.ep_og != null ? String(cli.ep_og) : "0");
     setHpOd(s(p.hauteur_pupillaire_od));
     setHpOg(s(p.hauteur_pupillaire_og));
     setGrandDia(s(p.grand_diametre));
@@ -214,15 +249,22 @@ export function EditCommandeInfosDialog({
         monture_client_provided:
           !isLentilles && montureSource === "donnee" ? montureClientProvided : null,
         type_verres: isLentilles ? null : typeVerres || null,
+        verre_commande_par: verreCommandePar.trim() ? verreCommandePar.trim() : null,
         lentilles: isLentilles ? lentilles || null : null,
         lentille_type: isLentilles ? lentilleType : null,
+        notes: notes.trim() ? notes.trim() : null,
+        urgent,
         od_sphere: toNum(odSphere),
         od_cylinder: isLentilles && lentilleType === "spherique" ? null : toNum(odCylinder),
-        od_axe: isLentilles && lentilleType === "spherique" ? null : toInt(odAxe),
+        od_axe: isLentilles && lentilleType === "spherique"
+          ? null
+          : ((toNum(odCylinder) ?? 0) === 0 ? 0 : toInt(odAxe)),
         od_addition: isLentilles ? null : toNum(odAddition),
         og_sphere: toNum(ogSphere),
         og_cylinder: isLentilles && lentilleType === "spherique" ? null : toNum(ogCylinder),
-        og_axe: isLentilles && lentilleType === "spherique" ? null : toInt(ogAxe),
+        og_axe: isLentilles && lentilleType === "spherique"
+          ? null
+          : ((toNum(ogCylinder) ?? 0) === 0 ? 0 : toInt(ogAxe)),
         og_addition: isLentilles ? null : toNum(ogAddition),
 
         progressive:
@@ -236,7 +278,17 @@ export function EditCommandeInfosDialog({
                 hauteur_calibre: toNum(hauteurCal),
                 pont: toNum(pont),
               }
-            : null,
+            : type === "vision_loin" || type === "vision_pres" || type === "double_foyer"
+              ? {
+                  ecart_pupillaire_od: toNum(epOd),
+                  ecart_pupillaire_og: toNum(epOg),
+                  hauteur_pupillaire_od: toNum(hpOd),
+                  hauteur_pupillaire_og: toNum(hpOg),
+                  grand_diametre: null,
+                  hauteur_calibre: null,
+                  pont: null,
+                }
+              : null,
       };
       return doUpdate({ data: payload });
     },
@@ -248,6 +300,8 @@ export function EditCommandeInfosDialog({
       }
       qc.invalidateQueries({ queryKey: ["commande", commande.id] });
       qc.invalidateQueries({ queryKey: ["commandes"] });
+      qc.invalidateQueries({ queryKey: ["client"] });
+      qc.invalidateQueries({ queryKey: ["clients"] });
       onOpenChange(false);
     },
     onError: (e: Error) => toast.error(e.message),
@@ -258,8 +312,12 @@ export function EditCommandeInfosDialog({
       toast.error("Type obligatoire");
       return;
     }
-    if (dateLivraison && dateLivraison < todayStr) {
-      toast.error("La date de livraison ne peut pas être antérieure à aujourd'hui");
+    if (!dateLivraison) {
+      toast.error("Date de livraison obligatoire");
+      return;
+    }
+    if (dateCommandeStr && dateLivraison < dateCommandeStr) {
+      toast.error("La date de livraison ne peut pas être antérieure à la date de commande");
       return;
     }
     if (!isLentilles && !montureSource) {
@@ -282,14 +340,14 @@ export function EditCommandeInfosDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90vh] max-w-3xl flex-col gap-0 overflow-hidden p-0">
+        <DialogHeader className="px-6 pt-6">
           <DialogTitle>
             Modification commande {numero} du client {clientName}
           </DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-5">
+        <div className="flex-1 space-y-5 overflow-y-auto px-6 pb-4">
           {/* Type & date de livraison en premier */}
           <div className="grid gap-4 md:grid-cols-2">
             <Field label="Type *">
@@ -306,15 +364,28 @@ export function EditCommandeInfosDialog({
                 </SelectContent>
               </Select>
             </Field>
-            <Field label="Date de livraison">
-              <Input
-                type="date"
-                min={todayStr}
+            <Field label="Date de livraison *">
+              <DateField
                 value={dateLivraison}
-                onChange={(e) => setDateLivraison(e.target.value)}
+                onChange={setDateLivraison}
+                min={dateCommandeStr ?? undefined}
               />
             </Field>
           </div>
+
+          <div className="flex items-center justify-between gap-4 rounded-lg border border-border p-3">
+            <div className="flex items-start gap-3">
+              <AlertTriangle
+                className={`mt-0.5 h-5 w-5 ${urgent ? "text-red-600" : "text-muted-foreground"}`}
+              />
+              <div>
+                <p className="text-sm font-medium">Commande urgente</p>
+                <p className="text-xs text-muted-foreground">Marquer cette commande comme prioritaire</p>
+              </div>
+            </div>
+            <Switch checked={urgent} onCheckedChange={setUrgent} aria-label="Commande urgente" />
+          </div>
+
 
           {/* Correction */}
           {type && (
@@ -360,30 +431,32 @@ export function EditCommandeInfosDialog({
                     <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                       Œil droit (OD)
                     </p>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 gap-3">
                       <Field label="Sphère">
-                        <NumInput value={odSphere} onChange={handleOdSphereChange} />
+                        <NumInput value={odSphere} onChange={handleOdSphereChange} signed />
                       </Field>
                       {!(isLentilles && lentilleType === "spherique") && (
                         <>
                           <Field label="Cylindre">
-                            <NumInput value={odCylinder} onChange={setOdCylinder} />
+                            <NumInput value={odCylinder} onChange={(v) => { setOdCylinder(v); }} signed />
                           </Field>
                           <Field label="Axe">
-                            <Input
-                              type="number"
+                            <CorrectionInput
+                              value={odAxe}
+                              onChange={setOdAxe}
+                              step={1}
+                              decimals={0}
                               min={0}
                               max={180}
-                              step={1}
-                              value={odAxe}
-                              onChange={(e) => setOdAxe(e.target.value)}
+                              allowNegative={false}
+                              disabled={(() => { const n = parseFloat(odCylinder.replace(/^\+/, "")); return !Number.isFinite(n) || n === 0; })()}
                             />
                           </Field>
                         </>
                       )}
                       {!isLentilles && showAddition && (
                         <Field label="Addition">
-                          <NumInput value={odAddition} onChange={setOdAddition} min={0} />
+                          <NumInput value={odAddition} onChange={setOdAddition} min={0} signed step={0.5} />
                         </Field>
                       )}
                     </div>
@@ -394,30 +467,32 @@ export function EditCommandeInfosDialog({
                     <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                       Œil gauche (OG)
                     </p>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 gap-3">
                       <Field label="Sphère">
-                        <NumInput value={ogSphere} onChange={handleOgSphereChange} />
+                        <NumInput value={ogSphere} onChange={handleOgSphereChange} signed />
                       </Field>
                       {!(isLentilles && lentilleType === "spherique") && (
                         <>
                           <Field label="Cylindre">
-                            <NumInput value={ogCylinder} onChange={setOgCylinder} />
+                            <NumInput value={ogCylinder} onChange={(v) => { setOgCylinder(v); }} signed />
                           </Field>
                           <Field label="Axe">
-                            <Input
-                              type="number"
+                            <CorrectionInput
+                              value={ogAxe}
+                              onChange={setOgAxe}
+                              step={1}
+                              decimals={0}
                               min={0}
                               max={180}
-                              step={1}
-                              value={ogAxe}
-                              onChange={(e) => setOgAxe(e.target.value)}
+                              allowNegative={false}
+                              disabled={(() => { const n = parseFloat(ogCylinder.replace(/^\+/, "")); return !Number.isFinite(n) || n === 0; })()}
                             />
                           </Field>
                         </>
                       )}
                       {!isLentilles && showAddition && (
                         <Field label="Addition">
-                          <NumInput value={ogAddition} onChange={setOgAddition} min={0} />
+                          <NumInput value={ogAddition} onChange={setOgAddition} min={0} signed step={0.5} />
                         </Field>
                       )}
                     </div>
@@ -425,19 +500,35 @@ export function EditCommandeInfosDialog({
                 )}
               </div>
 
+              {(type === "vision_loin" || type === "vision_pres" || type === "double_foyer") && (
+                <div className="mt-4 grid gap-3 md:grid-cols-2">
+                  <Field label="EP OD (mm)">
+                    <EpHpInput value={epOd} onChange={setEpOd} />
+                  </Field>
+                  <Field label="EP OG (mm)">
+                    <EpHpInput value={epOg} onChange={setEpOg} />
+                  </Field>
+                  <Field label="HP OD (mm)">
+                    <EpHpInput value={hpOd} onChange={setHpOd} />
+                  </Field>
+                  <Field label="HP OG (mm)">
+                    <EpHpInput value={hpOg} onChange={setHpOg} />
+                  </Field>
+                </div>
+              )}
               {type === "progressif" && (
                 <div className="mt-4 grid gap-3 md:grid-cols-2">
                   <Field label="EP OD (mm)">
-                    <NumInput value={epOd} onChange={setEpOd} min={0} />
+                    <EpHpInput value={epOd} onChange={setEpOd} />
                   </Field>
                   <Field label="EP OG (mm)">
-                    <NumInput value={epOg} onChange={setEpOg} min={0} />
+                    <EpHpInput value={epOg} onChange={setEpOg} />
                   </Field>
                   <Field label="HP OD (mm)">
-                    <NumInput value={hpOd} onChange={setHpOd} min={0} />
+                    <EpHpInput value={hpOd} onChange={setHpOd} />
                   </Field>
                   <Field label="HP OG (mm)">
-                    <NumInput value={hpOg} onChange={setHpOg} min={0} />
+                    <EpHpInput value={hpOg} onChange={setHpOg} />
                   </Field>
                   <Field label="Grand diamètre (mm)">
                     <NumInput value={grandDia} onChange={setGrandDia} min={0} />
@@ -533,21 +624,51 @@ export function EditCommandeInfosDialog({
                   placeholder="Ex: Anti-reflet, Photochromique…"
                 />
               </Field>
+
+              <Field label="Verre commandé par">
+                <Input
+                  value={verreCommandePar}
+                  onChange={(e) => setVerreCommandePar(e.target.value)}
+                  placeholder="Nom de la personne"
+                  maxLength={255}
+                />
+              </Field>
             </div>
           )}
 
           {isLentilles && (
-            <Field label="Modèle / référence des lentilles *">
-              <Input
-                value={lentilles}
-                onChange={(e) => setLentilles(e.target.value)}
-                placeholder="Référence / modèle"
-              />
-            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Modèle / référence des lentilles *">
+                <Input
+                  value={lentilles}
+                  onChange={(e) => setLentilles(e.target.value)}
+                  placeholder="Référence / modèle"
+                />
+              </Field>
+
+              <Field label="Lentilles commandées par">
+                <Input
+                  value={verreCommandePar}
+                  onChange={(e) => setVerreCommandePar(e.target.value)}
+                  placeholder="Nom de la personne"
+                  maxLength={255}
+                />
+              </Field>
+            </div>
           )}
+
+          <Field label="Notes">
+            <Textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Observations, remarques…"
+              maxLength={2000}
+              rows={3}
+            />
+          </Field>
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="sticky bottom-0 border-t border-border bg-background px-6 py-4">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Annuler
           </Button>

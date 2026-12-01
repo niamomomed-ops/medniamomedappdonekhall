@@ -9,16 +9,27 @@ export function isCivilite(v: unknown): v is Civilite {
   return typeof v === "string" && (CIVILITES as readonly string[]).includes(v);
 }
 
-/** Compose un nom complet à partir des composantes (civilité optionnelle). */
+/**
+ * Compose un nom complet à partir des composantes.
+ * La civilité n'est plus utilisée dans l'affichage : elle est ignorée ici
+ * même si elle est fournie (rétro-compatibilité des signatures).
+ */
 export function composeNomComplet(parts: {
   civilite?: string | null;
   prenom?: string | null;
   nom?: string | null;
 }): string {
-  return [parts.civilite, parts.prenom, parts.nom]
+  return [parts.prenom, parts.nom]
     .map((s) => (s ?? "").trim())
     .filter(Boolean)
     .join(" ");
+}
+
+/** Supprime la civilité en tête de nom : M., Mr., Mme., Mlle., Enf., Dr., Pr. */
+export function stripCivility(name: string | null | undefined): string {
+  return (name ?? "")
+    .replace(/^\s*(M\.|Mr\.?|Mme\.?|Mlle\.?|Enf\.?|Dr\.?|Pr\.?)\s+/i, "")
+    .trim();
 }
 
 /**

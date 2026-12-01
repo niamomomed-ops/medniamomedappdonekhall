@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { createClientVersement } from "@/lib/dettes.functions";
+import { ReceiptDialog } from "@/components/ReceiptDialog";
 
 export type DetteTarget = {
   client_id: string;
@@ -33,6 +34,12 @@ export function DetteVersementDialog({
   const doCreate = useServerFn(createClientVersement);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  const [receipt, setReceipt] = useState<{
+    amount: number;
+    note: string | null;
+    clientNom: string;
+  } | null>(null);
+  const [printBlocked, setPrintBlocked] = useState(false);
 
   useEffect(() => {
     if (dette) {
@@ -44,16 +51,23 @@ export function DetteVersementDialog({
   const mut = useMutation({
     mutationFn: (v: { client_id: string; amount: number; note?: string }) =>
       doCreate({ data: v }),
-    onSuccess: () => {
+    onSuccess: (_r, v) => {
       toast.success("Remboursement enregistré");
       qc.invalidateQueries();
       onSuccess?.();
       onOpenChange(false);
+      setPrintBlocked(false);
+      setReceipt({
+        amount: v.amount,
+        note: v.note ?? null,
+        clientNom: dette?.client_nom ?? "",
+      });
     },
     onError: (e: Error) => toast.error(e.message),
   });
 
   return (
+    <>
     <Dialog open={!!dette} onOpenChange={onOpenChange}>
       {dette && (
         <DialogContent>
@@ -114,5 +128,31 @@ export function DetteVersementDialog({
         </DialogContent>
       )}
     </Dialog>
+    {receipt && (
+      <ReceiptDialog
+        open
+        onOpenChange={(o) => {
+          if (!o) setReceipt(null);
+        }}
+        title="Reçu entrée"
+        commandeId={null}
+        numeroCommande={null}
+        clientName={receipt.clientNom}
+        telephone={null}
+        total={receipt.amount}
+        verse={receipt.amount}
+        reste={0}
+        dateCreation={new Date().toISOString()}
+        salesAgentName={null}
+        transaction={{
+          type: "entree",
+          description: receipt.note ?? "Versement dette client",
+          amount: receipt.amount,
+        }}
+        autoPrint={!printBlocked}
+        onPrintBlocked={() => setPrintBlocked(true)}
+      />
+    )}
+    </>
   );
 }

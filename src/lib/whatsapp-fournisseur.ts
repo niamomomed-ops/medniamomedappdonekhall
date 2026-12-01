@@ -88,6 +88,15 @@ export function buildFournisseurMessage(
     );
   }
 
+  const odCylPos = showOD && Number(cmd?.od_cylinder ?? 0) > 0;
+  const ogCylPos = showOG && Number(cmd?.og_cylinder ?? 0) > 0;
+  const cylindrePositif = odCylPos || ogCylPos;
+  if (cylindrePositif) {
+    const detail = odCylPos && ogCylPos ? "OD et OG" : odCylPos ? "OD" : "OG";
+    lines.push("");
+    lines.push(`⚠ CYLINDRE POSITIF (${detail})`);
+  }
+
   // Mesures progressif
   if (isProgressif && cmd?.progressive) {
     const m = cmd.progressive;

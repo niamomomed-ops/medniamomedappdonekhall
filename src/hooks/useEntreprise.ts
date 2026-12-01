@@ -18,12 +18,15 @@ export type Entreprise = {
   slogan: string | null;
   telephone: string | null;
   whatsapp: string | null;
+  telephone_magasin: string | null;
+  whatsapp_magasin: string | null;
   email: string | null;
   site_web: string | null;
   adresse: string | null;
   ville: string | null;
   code_postal: string | null;
   logo_url: string | null;
+  favicon_url: string | null;
   horaires: EntrepriseHoraires | null;
   couleur_principale: string | null;
   ice: string | null;

@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
-import { Paperclip, X, ImageIcon } from "lucide-react";
+import { Paperclip, X, ImageIcon, Camera } from "lucide-react";
 import { ANNEXE_LIMITS, validateAnnexes } from "@/lib/correction-annexes";
+import { compressImage } from "@/lib/image-compress";
+
 
 export function CorrectionAnnexesUploader({
   value,
@@ -10,19 +12,51 @@ export function CorrectionAnnexesUploader({
   onChange: (files: File[]) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
 
-  const addFiles = (incoming: File[]) => {
-    const merged = [...value, ...incoming];
-    const err = validateAnnexes(merged);
-    if (err) {
-      setError(err);
-      return;
+  const [busy, setBusy] = useState(false);
+
+  const prepare = async (file: File): Promise<File> => {
+    if (file.type === "image/gif") return file;
+    try {
+      const compressed = await compressImage(file);
+      const base = file.name.replace(/\.[^.]+$/, "") || "photo";
+      return new File([compressed], `${base}.jpg`, { type: "image/jpeg" });
+    } catch {
+      return file;
     }
-    setError(null);
-    onChange(merged);
   };
+
+  const addFiles = async (incoming: File[]) => {
+    if (incoming.length === 0) return;
+    setBusy(true);
+    try {
+      const prepared = await Promise.all(
+        incoming
+          .filter((f) => f.type.startsWith("image/") || /\.(jpe?g|png|gif|heic|heif)$/i.test(f.name))
+          .map(prepare),
+      );
+      if (prepared.length === 0) {
+        setError("Format non autorisé. Acceptés : JPG, PNG, GIF uniquement");
+        return;
+      }
+      const merged = [...value, ...prepared];
+      const err = validateAnnexes(merged);
+      if (err) {
+        setError(err);
+        return;
+      }
+      setError(null);
+      onChange(merged);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Erreur lors de l'ajout des images");
+    } finally {
+      setBusy(false);
+    }
+  };
+
 
   const remove = (idx: number) => {
     onChange(value.filter((_, i) => i !== idx));
@@ -50,7 +84,7 @@ export function CorrectionAnnexesUploader({
         onDrop={(e) => {
           e.preventDefault();
           setDragging(false);
-          addFiles(Array.from(e.dataTransfer.files));
+          void addFiles(Array.from(e.dataTransfer.files));
         }}
         className={`flex flex-col items-center justify-center gap-1 rounded-md border border-dashed p-4 text-center text-sm transition-colors ${
           dragging ? "border-primary bg-primary/5" : "border-border bg-muted/30"
@@ -71,13 +105,36 @@ export function CorrectionAnnexesUploader({
           ref={inputRef}
           type="file"
           multiple
-          accept=".jpg,.jpeg,.png,.gif,image/jpeg,image/png,image/gif"
+          accept="image/*"
           className="hidden"
           onChange={(e) => {
-            addFiles(Array.from(e.target.files ?? []));
+            const files = Array.from(e.target.files ?? []);
             e.target.value = "";
+            void addFiles(files);
           }}
         />
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => cameraRef.current?.click()}
+          className="mt-1 inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2 py-1 text-xs font-medium hover:bg-muted disabled:opacity-50 sm:hidden"
+        >
+          <Camera className="h-3.5 w-3.5" />
+          {busy ? "Traitement…" : "Prendre une photo"}
+        </button>
+        <input
+          ref={cameraRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="hidden"
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []);
+            e.target.value = "";
+            void addFiles(files);
+          }}
+        />
+
       </div>
 
       {value.length > 0 && (

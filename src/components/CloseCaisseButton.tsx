@@ -15,8 +15,10 @@ import {
 } from "@/components/ui/dialog";
 import { useAuth } from "@/lib/auth";
 import { closeCaisse, getOpenCaisseSummary } from "@/lib/caisses.functions";
-import { runBackupNow } from "@/lib/backup.functions";
 import { ConfirmCodeField } from "@/components/ConfirmCodeField";
+import { useFrozen } from "@/hooks/useFrozen";
+import { useCaisseMasquee } from "@/hooks/useCaisseMasquee";
+import { useT } from "@/lib/i18n";
 
 const fmt = (n: number) =>
   n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -37,13 +39,15 @@ type Props = {
 };
 
 export function CloseCaisseButton({ summary: summaryProp, trigger }: Props = {}) {
+  const t = useT();
   const { role, session, loading } = useAuth();
   const qc = useQueryClient();
   const fetchSummary = useServerFn(getOpenCaisseSummary);
   const doClose = useServerFn(closeCaisse);
-  const doBackup = useServerFn(runBackupNow);
 
-  const canSee = role === "admin" || role === "agent_vente";
+  const frozen = useFrozen();
+  const caisseMasquee = useCaisseMasquee();
+  const canSee = (role === "admin" || role === "agent_vente") && !frozen;
   const authReady = !loading && !!session && canSee;
 
   const { data: fetchedSummary } = useQuery({
@@ -77,19 +81,9 @@ export function CloseCaisseButton({ summary: summaryProp, trigger }: Props = {})
       qc.invalidateQueries({ queryKey: ["caisse-open-status"] });
       qc.invalidateQueries({ queryKey: ["transactions"] });
       setOpen(false);
-      // Sauvegarde planifiée (best-effort, ne bloque pas la fermeture)
-      doBackup({ data: { trigger: "caisse_close" } })
-        .then((r: any) => {
-          if (r?.status === "success") {
-            toast.success("📦 Sauvegarde automatique effectuée");
-          } else if (r?.status === "partial") {
-            toast.warning(`Sauvegarde partielle : ${r?.error ?? ""}`);
-          }
-          // status 'failed' silencieux (souvent : "désactivé" — ignore)
-        })
-        .catch(() => {
-          // ignore : la sauvegarde planifiée ne doit jamais casser la fermeture
-        });
+      // La sauvegarde "à la fermeture" est désormais déclenchée côté serveur
+      // dans closeCaisse() (fire-and-forget), donc fonctionne aussi pour les
+      // agents de vente et pour les fermetures automatiques par pg_cron.
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -97,7 +91,7 @@ export function CloseCaisseButton({ summary: summaryProp, trigger }: Props = {})
   if (!authReady || !summary) return null;
 
   const closing = Number(closingStr);
-  const closingValid = Number.isFinite(closing) && closing >= 0;
+  const closingValid = closingStr.trim() !== "" && Number.isFinite(closing) && closing >= 0;
   const ecart = closingValid ? closing - summary.expected_balance : 0;
   const ecartZero = Math.abs(ecart) < 0.005;
 
@@ -108,7 +102,7 @@ export function CloseCaisseButton({ summary: summaryProp, trigger }: Props = {})
       className="border-amber-500/50 text-amber-700 hover:bg-amber-500/10 dark:text-amber-400"
     >
       <Lock className="mr-2 h-4 w-4" />
-      Fermer la caisse
+      {t("header.close_caisse")}
     </Button>
   );
 
@@ -140,6 +134,7 @@ export function CloseCaisseButton({ summary: summaryProp, trigger }: Props = {})
               />
             </div>
 
+            {!caisseMasquee && (
             <div className="rounded-lg border border-border bg-muted/30 p-4">
               <p className="mb-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
                 Récapitulatif de la journée
@@ -152,7 +147,7 @@ export function CloseCaisseButton({ summary: summaryProp, trigger }: Props = {})
                   valueClass="text-emerald-600 dark:text-emerald-400 font-medium"
                 />
                 <Row
-                  label="Charges"
+                  label="Sorties"
                   value={`- ${fmt(summary.charges)} €`}
                   valueClass="text-red-600 dark:text-red-400 font-medium"
                 />
@@ -173,6 +168,7 @@ export function CloseCaisseButton({ summary: summaryProp, trigger }: Props = {})
                 />
               </dl>
             </div>
+            )}
 
             {closingValid && (
               <ConfirmCodeField amount={closing} onValidChange={setConfirmValid} />

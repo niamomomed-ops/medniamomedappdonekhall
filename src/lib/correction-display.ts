@@ -23,7 +23,7 @@ export function formatCorrectionDisplay(
     main = `${spherePart} sphérique`;
   } else {
     const axeTxt = axe != null ? `${axe}°` : "—";
-    main = `${spherePart} (${fmtSigned(c)} : ${axeTxt})`;
+    main = `${spherePart}(${fmtSigned(c)}:${axeTxt})`;
   }
   if (showAddition && addition != null && Number(addition) !== 0) {
     main += ` Add ${fmtSigned(Number(addition))}`;

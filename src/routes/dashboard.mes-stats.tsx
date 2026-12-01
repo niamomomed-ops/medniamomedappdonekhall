@@ -21,16 +21,20 @@ import {
   Wrench,
   AlertTriangle,
   CheckCircle2,
-  Clock,
+  
   Download,
   FileText,
 } from "lucide-react";
 import jsPDF from "jspdf";
+import { ensureArabicFont, pdfRows, pdfText, PDF_AR_FONT } from "@/lib/pdf/arabic";
 import autoTable from "jspdf-autotable";
 import { RoleGuard } from "@/components/RoleGuard";
 import { DashboardShell } from "@/components/DashboardShell";
+import { MonthlyPositionChip } from "@/components/MonthlyPositionChip";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -52,7 +56,10 @@ import {
   listMontageAgents,
 } from "@/lib/montage-stats.functions";
 import { TYPE_LABELS, CASSE_EYE_LABELS } from "@/lib/commande-labels";
+import { Pagination } from "@/components/ui/AppPagination";
+import { usePagination } from "@/hooks/usePagination";
 import { useAuth } from "@/lib/auth";
+
 
 export const Route = createFileRoute("/dashboard/mes-stats")({
   component: () => (
@@ -86,6 +93,9 @@ function startOfMonth(d: Date) {
   x.setDate(1);
   return x;
 }
+const normalizeStats = (s: string) =>
+  s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
 function fmtDateInput(d: Date) {
   return d.toISOString().slice(0, 10);
 }
@@ -106,6 +116,10 @@ function MesStatsPage() {
   const [preset, setPreset] = useState<PeriodPreset>("month");
   const [granularity, setGranularity] = useState<Granularity>("day");
   const [agentFilter, setAgentFilter] = useState<string>("tous"); // 'tous' or uuid
+  const [typeFilter, setTypeFilter] = useState<string>("tous");
+  const [typeChips, setTypeChips] = useState<Set<string>>(new Set());
+  const [searchQ, setSearchQ] = useState("");
+
   const today = useMemo(() => new Date(), []);
   const [customFrom, setCustomFrom] = useState(fmtDateInput(startOfMonth(today)));
   const [customTo, setCustomTo] = useState(fmtDateInput(today));
@@ -154,36 +168,57 @@ function MesStatsPage() {
     const { myHistory, commandes, allHistory } = data;
     const cmdMap = new Map<string, any>(commandes.map((c: any) => [c.id, c]));
 
-    const finalizedEntries = myHistory.filter(
+    // Dédup: une seule entrée par commande (la plus récente de la période)
+    const keepLatest = (entries: any[]) => {
+      const m = new Map<string, any>();
+      const counts = new Map<string, number>();
+      entries.forEach((e: any) => {
+        counts.set(e.commande_id, (counts.get(e.commande_id) ?? 0) + 1);
+        const cur = m.get(e.commande_id);
+        if (
+          !cur ||
+          new Date(e.changed_at).getTime() > new Date(cur.changed_at).getTime()
+        )
+          m.set(e.commande_id, e);
+      });
+      return { list: Array.from(m.values()), counts };
+    };
+
+    const finalizedAll = myHistory.filter(
       (h: any) => h.new_status === "finalise",
     );
-    const casseEntries = myHistory.filter(
+    const casseAll = myHistory.filter(
       (h: any) => h.new_status === "casse_montage",
     );
+    const { list: finalizedEntries, counts: finalizedCounts } =
+      keepLatest(finalizedAll);
+    const { list: casseEntries } = keepLatest(casseAll);
     const finalized = finalizedEntries.length;
     const casses = casseEntries.length;
     const recues = new Set(myHistory.map((h: any) => h.commande_id)).size;
     const taux = recues > 0 ? Math.round((finalized / recues) * 100) : 0;
 
-    // Average delay: per finalized entry, find earliest verre_recu in allHistory for same commande
+    // Délai moyen : dernier verre_recu précédant la finalisation retenue
     let totalMs = 0;
     let delayCount = 0;
     finalizedEntries.forEach((f: any) => {
+      const fin = new Date(f.changed_at).getTime();
       const recu = allHistory
         .filter(
           (h: any) =>
             h.commande_id === f.commande_id && h.new_status === "verre_recu",
         )
         .map((h: any) => new Date(h.changed_at).getTime())
-        .sort((a: number, b: number) => a - b)[0];
+        .filter((t: number) => t < fin)
+        .sort((a: number, b: number) => b - a)[0];
       if (recu) {
-        const fin = new Date(f.changed_at).getTime();
         if (fin > recu) {
           totalMs += fin - recu;
           delayCount++;
         }
       }
     });
+
     const avgHours =
       delayCount > 0 ? totalMs / delayCount / (1000 * 60 * 60) : 0;
     const delayLabel =
@@ -235,10 +270,19 @@ function MesStatsPage() {
         return {
           id: f.id,
           numero: c?.numero_commande ?? "—",
+          monthly_position: c?.monthly_position ?? null,
+          created_at: c?.created_at ?? null,
+
           client: c?.clients?.nom_complet ?? "—",
+          telephone: c?.clients?.telephone ?? null,
+          whatsapp: c?.clients?.whatsapp ?? null,
+          typeKey: c?.type ?? "autre",
           type: TYPE_LABELS[c?.type] ?? c?.type ?? "—",
           finalizedAt: f.changed_at,
           casse: casseByCmd.get(f.commande_id) ?? "Non",
+          repeats: finalizedCounts.get(f.commande_id) ?? 1,
+
+
         };
       })
       .sort(
@@ -254,6 +298,61 @@ function MesStatsPage() {
       rows,
     };
   }, [data, granularity]);
+
+  // Filtre par type de commande (tableau)
+  const typeOptions = useMemo(() => {
+    const set = new Map<string, string>();
+    // Tous les types connus sont toujours proposés (même sans commande).
+    Object.entries(TYPE_LABELS).forEach(([k, label]) => set.set(k, label));
+    (stats?.rows ?? []).forEach((r: any) => set.set(r.typeKey, r.type));
+    return Array.from(set.entries()).sort((a, b) => a[1].localeCompare(b[1], "fr"));
+  }, [stats]);
+
+
+  const tableRows = useMemo(() => {
+    let rows = stats?.rows ?? [];
+    if (typeChips.size > 0)
+      rows = rows.filter((r: any) => typeChips.has(r.typeKey));
+    const q = normalizeStats(searchQ.trim());
+    const digits = searchQ.replace(/\D/g, "");
+    if (q) {
+      rows = rows.filter((r: any) => {
+        const hay = [r.numero, r.client, r.telephone, r.whatsapp]
+          .filter(Boolean)
+          .map((v: any) => normalizeStats(String(v)))
+          .join(" | ");
+        if (hay.includes(q)) return true;
+        if (digits.length >= 3) {
+          const hayD = [r.telephone, r.whatsapp, r.numero]
+            .filter(Boolean)
+            .map((v: any) => String(v).replace(/\D/g, ""))
+            .join(" | ");
+          if (hayD.includes(digits)) return true;
+        }
+        return false;
+      });
+    }
+    return rows;
+  }, [stats, typeChips, searchQ]);
+
+  const chipCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    (stats?.rows ?? []).forEach((r: any) =>
+      m.set(r.typeKey, (m.get(r.typeKey) ?? 0) + 1),
+    );
+    return m;
+  }, [stats]);
+
+  const { page, setPage, visible, total } = usePagination(tableRows, [
+    Array.from(typeChips).sort().join(","),
+    searchQ,
+    preset,
+    customFrom,
+    customTo,
+    agentFilter,
+  ], { syncUrl: false });
+
+
 
   const agentLabel = useMemo(() => {
     if (!isAdmin) return "moi";
@@ -275,7 +374,7 @@ function MesStatsPage() {
     const header = ["N° commande", "Client", "Type", "Date finalisé", "Casse"];
     const lines = [
       header.join(","),
-      ...stats.rows.map((r: any) =>
+      ...tableRows.map((r: any) =>
         [r.numero, r.client, r.type, fmtDateTime(r.finalizedAt), r.casse]
           .map((v) => `"${String(v).replace(/"/g, '""')}"`)
           .join(","),
@@ -292,40 +391,79 @@ function MesStatsPage() {
     URL.revokeObjectURL(url);
   };
 
-  const handleExportPDF = () => {
+  const toAscii = (s: string) => pdfText(s);
+
+  const handleExportPDF = async () => {
     if (!stats) return;
     const doc = new jsPDF();
+    const arabicOk = await ensureArabicFont(doc);
+    const tableStyles = arabicOk ? { font: PDF_AR_FONT } : {};
     doc.setFontSize(16);
-    doc.text(pdfTitle, 14, 18);
+    doc.text(toAscii(pdfTitle), 14, 18);
     doc.setFontSize(10);
-    doc.text(`Période : ${fmtDateInput(from)} → ${fmtDateInput(to)}`, 14, 26);
+    doc.text(
+      toAscii(`Période : ${fmtDateInput(from)} → ${fmtDateInput(to)}`),
+      14,
+      26,
+    );
     doc.setFontSize(11);
     const kpis = [
-      ["Commandes traitées", String(stats.kpis.finalized)],
-      ["Casses déclarées", String(stats.kpis.casses)],
-      ["Taux de réussite", `${stats.kpis.taux} %`],
-      ["Délai moyen", stats.kpis.delayLabel],
+      ["Commandes traitees", String(stats.kpis.finalized)],
+      ["Casses declarees", String(stats.kpis.casses)],
+      ["Taux de reussite", `${stats.kpis.taux} %`],
     ];
     autoTable(doc, {
-      head: [["Indicateur", "Valeur"]],
-      body: kpis,
+      head: pdfRows([["Indicateur", "Valeur"]]),
+      body: pdfRows(kpis),
       startY: 32,
       theme: "grid",
+      styles: { ...tableStyles },
+      headStyles: { ...tableStyles },
     });
+
+    // Récap par type de vision
+    const totalTypes = stats.pie.reduce((s: number, r: any) => s + r.value, 0);
+    const typeRows = stats.pie
+      .slice()
+      .sort((a: any, b: any) => b.value - a.value)
+      .map((r: any) => [
+        toAscii(String(r.name)),
+        String(r.value),
+        totalTypes > 0 ? `${Math.round((r.value / totalTypes) * 100)} %` : "0 %",
+      ]);
+    if (totalTypes > 0) {
+      typeRows.push(["Total", String(totalTypes), "100 %"]);
+    }
     autoTable(doc, {
-      head: [["N° commande", "Client", "Type", "Date finalisé", "Casse"]],
-      body: stats.rows.map((r: any) => [
-        r.numero,
-        r.client,
-        r.type,
-        fmtDateTime(r.finalizedAt),
-        r.casse,
+      head: pdfRows([["Type de vision", "Nombre", "Part"]]),
+      body: pdfRows(typeRows),
+      startY: (doc as any).lastAutoTable.finalY + 10,
+      theme: "grid",
+      styles: { fontSize: 9, ...tableStyles },
+      headStyles: { ...tableStyles },
+      foot: undefined,
+    });
+
+    autoTable(doc, {
+      head: pdfRows([["N commande", "Client", "Type", "Date finalisé", "Casse"]]),
+      body: tableRows.map((r: any) => [
+        toAscii(String(r.numero ?? "")),
+        toAscii(String(r.client ?? "")),
+        toAscii(String(r.type ?? "")),
+        toAscii(fmtDateTime(r.finalizedAt)),
+        toAscii(String(r.casse ?? "")),
       ]),
       startY: (doc as any).lastAutoTable.finalY + 10,
-      styles: { fontSize: 9 },
+      styles: { fontSize: 9, ...tableStyles },
+      headStyles: { ...tableStyles },
     });
-    doc.save(`${fileBase}-${fmtDateInput(from)}_${fmtDateInput(to)}.pdf`);
+
+    const safeFileBase = fileBase
+      .replace(/[^a-zA-Z0-9._-]/g, "_")
+      .replace(/_+/g, "_");
+    doc.save(`${safeFileBase}-${fmtDateInput(from)}_${fmtDateInput(to)}.pdf`);
   };
+
 
   const PIE_COLORS = [
     "hsl(var(--primary))",
@@ -375,20 +513,18 @@ function MesStatsPage() {
           <div className="flex flex-wrap items-end gap-2">
             <div>
               <Label className="text-xs">Du</Label>
-              <Input
-                type="date"
+              <DateField
                 value={customFrom}
-                onChange={(e) => setCustomFrom(e.target.value)}
-                className="h-9 w-40"
+                onChange={setCustomFrom}
+                className="w-48"
               />
             </div>
             <div>
               <Label className="text-xs">Au</Label>
-              <Input
-                type="date"
+              <DateField
                 value={customTo}
-                onChange={(e) => setCustomTo(e.target.value)}
-                className="h-9 w-40"
+                onChange={setCustomTo}
+                className="w-48"
               />
             </div>
           </div>
@@ -413,7 +549,7 @@ function MesStatsPage() {
           </div>
         )}
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           <span className="text-xs text-muted-foreground">Granularité</span>
           {(
             [
@@ -473,12 +609,6 @@ function MesStatsPage() {
               label="Taux de réussite"
               value={`${stats.kpis.taux} %`}
               desc="Finalisées / Reçues"
-            />
-            <KpiCard
-              icon={Clock}
-              label="Délai moyen"
-              value={stats.kpis.delayLabel}
-              desc="Verre reçu → Finalisé"
             />
           </div>
 
@@ -545,18 +675,116 @@ function MesStatsPage() {
           <div className="mt-6 rounded-xl border border-border bg-card">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
               <h3 className="text-sm font-semibold">
-                Commandes traitées ({stats.rows.length})
+                Commandes traitées ({tableRows.length})
               </h3>
-              <div className="flex gap-2">
-                <Button size="sm" variant="outline" onClick={handleExportCSV}>
-                  <Download className="mr-2 h-4 w-4" /> CSV
-                </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  value={searchQ}
+                  onChange={(e) => setSearchQ(e.target.value)}
+                  placeholder="Rechercher (nom, téléphone, n° commande)"
+                  className="h-9 w-full sm:w-72"
+                />
                 <Button size="sm" onClick={handleExportPDF}>
                   <FileText className="mr-2 h-4 w-4" /> PDF
                 </Button>
               </div>
+
+              <div className="flex w-full flex-wrap items-center gap-2">
+                {typeOptions.map(([k, label]) => {
+                  const active = typeChips.has(k);
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() =>
+                        setTypeChips((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(k)) next.delete(k);
+                          else next.add(k);
+                          return next;
+                        })
+                      }
+                      className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                        active
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-muted/40 text-muted-foreground hover:bg-muted"
+                      }`}
+                    >
+                      {label} ({chipCounts.get(k) ?? 0})
+                    </button>
+                  );
+                })}
+                {typeChips.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setTypeChips(new Set())}
+                    className="text-xs text-muted-foreground underline hover:text-foreground"
+                  >
+                    Effacer
+                  </button>
+                )}
+              </div>
+
             </div>
-            <div className="p-2">
+
+            <div className="px-3 pt-3">
+              <Pagination
+                currentPage={page}
+                totalItems={total}
+                pageSize={10}
+                onPageChange={setPage}
+              />
+            </div>
+
+            {/* Mobile : cartes */}
+            <div className="space-y-3 p-3 md:hidden">
+              {visible.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">
+                  Aucune commande finalisée sur la période
+                </p>
+              ) : (
+                visible.map((r: any) => (
+
+                  <div
+                    key={r.id}
+                    className="rounded-lg border border-border bg-background p-3 shadow-sm"
+                  >
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <span className="font-semibold">{r.numero}</span>
+                        {r.repeats > 1 && (
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+                            refaite ×{r.repeats}
+                          </span>
+                        )}
+                        <MonthlyPositionChip
+                          position={r.monthly_position}
+                          createdAt={r.created_at}
+                        />
+
+                      </div>
+                      <span
+                        className={
+                          "shrink-0 rounded-full px-2 py-0.5 text-xs " +
+                          (r.casse === "Non"
+                            ? "bg-muted text-muted-foreground"
+                            : "bg-destructive/10 font-medium text-destructive")
+                        }
+                      >
+                        Casse : {r.casse}
+                      </span>
+                    </div>
+                    <p className="mt-2 truncate text-sm font-medium">{r.client}</p>
+                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      <span>{r.type}</span>
+                      <span>{fmtDateTime(r.finalizedAt)}</span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="hidden p-2 md:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -568,7 +796,7 @@ function MesStatsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {stats.rows.length === 0 ? (
+                  {visible.length === 0 ? (
                     <TableRow>
                       <TableCell
                         colSpan={5}
@@ -578,9 +806,25 @@ function MesStatsPage() {
                       </TableCell>
                     </TableRow>
                   ) : (
-                    stats.rows.map((r: any) => (
+                    visible.map((r: any) => (
+
                       <TableRow key={r.id}>
-                        <TableCell className="font-medium">{r.numero}</TableCell>
+                        <TableCell className="font-medium">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span>{r.numero}</span>
+                            {r.repeats > 1 && (
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+                                refaite ×{r.repeats}
+                              </span>
+                            )}
+                            <MonthlyPositionChip
+                              position={r.monthly_position}
+                              createdAt={r.created_at}
+                            />
+
+                          </div>
+                        </TableCell>
+
                         <TableCell>{r.client}</TableCell>
                         <TableCell>{r.type}</TableCell>
                         <TableCell>{fmtDateTime(r.finalizedAt)}</TableCell>
@@ -597,7 +841,17 @@ function MesStatsPage() {
                 </TableBody>
               </Table>
             </div>
+
+            <div className="px-3 pb-3">
+              <Pagination
+                currentPage={page}
+                totalItems={total}
+                pageSize={10}
+                onPageChange={setPage}
+              />
+            </div>
           </div>
+
         </>
       )}
     </DashboardShell>

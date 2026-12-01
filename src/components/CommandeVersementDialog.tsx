@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -107,12 +108,12 @@ export function CommandeVersementDialog({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="vers-date">Date</Label>
-            <Input
+            <DateField
               id="vers-date"
-              type="date"
               value={date}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={setDate}
               required
+              allowClear={false}
             />
           </div>
           <div className="space-y-1.5">
@@ -153,7 +154,7 @@ const fmtMad = (n: number) =>
   `${n.toLocaleString("fr-FR", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  })} MAD`;
+  })} DH`;
 
 function ResteLive({ reste, amount }: { reste: number; amount: string }) {
   const n = Number(amount);

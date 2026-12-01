@@ -1,4 +1,5 @@
 import { useEntreprise, type Entreprise, type EntrepriseHoraires } from "@/hooks/useEntreprise";
+import { formatPhoneDisplay } from "@/lib/phone";
 
 const DAY_LABELS: Record<keyof EntrepriseHoraires, string> = {
   lundi: "Lundi",
@@ -66,7 +67,7 @@ export function EntrepriseEmailFooter({ entreprise: passed }: Props) {
           <td style={{ verticalAlign: "top" }}>
             <div style={{ fontWeight: 700, fontSize: 15, color: "#111827" }}>{e.nom}</div>
             {addressLine && <div>📍 {addressLine}</div>}
-            {e.telephone && <div>📞 {e.telephone}</div>}
+            {e.telephone && <div>📞 {formatPhoneDisplay(e.telephone)}</div>}
             {e.site_web && (
               <div>
                 🌐{" "}

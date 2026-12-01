@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireNotFrozen } from "@/integrations/supabase/freeze-middleware";
 
 const ALLOWED = ["admin"] as const;
 
@@ -39,6 +40,7 @@ export type FactureMutuelleRow = {
   beneficiaire_nom: string | null;
   profil_id: string | null;
   demande_mutuelle_id: string | null;
+  date_vide?: boolean | null;
   created_at: string;
 };
 
@@ -63,6 +65,7 @@ const factureInput = z.object({
   prix_verre: z.number().min(0).max(1_000_000),
   payee_espece: z.boolean(),
   source_correction: z.enum(["interne", "externe"]),
+  date_vide: z.boolean().optional(),
 });
 
 /** Récupère la facture liée à une demande mutuelle (si existante). */
@@ -82,7 +85,7 @@ export const getFactureByMutuelle = createServerFn({ method: "POST" })
 
 /** Crée la facture mutuelle avec numéro auto par profil. */
 export const createFactureMutuelle = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireNotFrozen])
   .inputValidator((i) => factureInput.parse(i))
   .handler(async ({ data, context }) => {
     const sb = context.supabase as any;
@@ -151,13 +154,18 @@ export const createFactureMutuelle = createServerFn({ method: "POST" })
       payee_espece: data.payee_espece,
       source_correction: data.source_correction,
       created_by: context.userId,
-    };
+      date_vide: data.date_vide ?? false,
+    } as Record<string, unknown>;
 
-    const { data: inserted, error: errIns } = await sb
+    let { data: inserted, error: errIns } = await sb
       .from("factures")
       .insert(payload)
       .select("*")
       .single();
+    if (errIns && (errIns.code === "42703" || errIns.code === "PGRST204")) {
+      delete payload.date_vide;
+      ({ data: inserted, error: errIns } = await sb.from("factures").insert(payload).select("*").single());
+    }
     if (errIns) throw new Error(errIns.message);
 
     // Incrémente le compteur (best-effort)
@@ -171,7 +179,7 @@ export const createFactureMutuelle = createServerFn({ method: "POST" })
 
 /** Mise à jour d'une facture mutuelle existante (numero_facture & profil_id immuables). */
 export const updateFactureMutuelle = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireNotFrozen])
   .inputValidator((i) =>
     factureInput
       .partial()
@@ -198,12 +206,16 @@ export const updateFactureMutuelle = createServerFn({ method: "POST" })
       const { montantEnLettres } = await import("@/lib/number-to-french");
       rest.montant_lettres = montantEnLettres(Number(pm) + Number(pv));
     }
-    const { data: updated, error } = await sb
+    let { data: updated, error } = await sb
       .from("factures")
       .update(rest)
       .eq("id", id)
       .select("*")
       .single();
+    if (error && (error.code === "42703" || error.code === "PGRST204") && "date_vide" in rest) {
+      delete rest.date_vide;
+      ({ data: updated, error } = await sb.from("factures").update(rest).eq("id", id).select("*").single());
+    }
     if (error) throw new Error(error.message);
     return updated as FactureMutuelleRow;
   });
@@ -231,4 +243,53 @@ export const listFacturesByMutuelles = createServerFn({ method: "POST" })
       profil_id: r.profil_id as string | null,
       profil_nom: r.entreprise_profils?.nom ?? null,
     }));
+  });
+
+/** Retourne le nombre de factures mutuelle groupées par date_facture. */
+export const listFactureCountsByDate = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const sb = context.supabase as any;
+    const { data, error } = await sb
+      .from("factures")
+      .select("date_facture");
+    if (error) throw new Error(error.message);
+    const map: Record<string, number> = {};
+    for (const r of ((data ?? []) as Array<{ date_facture: string | null }>)) {
+      if (!r.date_facture) continue;
+      const key = String(r.date_facture).slice(0, 10);
+      map[key] = (map[key] ?? 0) + 1;
+    }
+    return map;
+  });
+
+/** Passe en "date vide" les factures des demandes sélectionnées (admin). */
+export const setFacturesDateVide = createServerFn({ method: "POST" })
+  .middleware([requireNotFrozen])
+  .inputValidator((i) => z.object({ demande_ids: z.array(z.string().uuid()).min(1).max(500) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase as any;
+    await assertAdmin(sb, context.userId);
+    const { data: rows, error } = await sb
+      .from("factures")
+      .update({ date_vide: true })
+      .in("demande_mutuelle_id", data.demande_ids)
+      .select("id");
+    if (error) throw new Error(error.message);
+    return { updated: (rows ?? []).length };
+  });
+
+/** TEMPORAIRE — rollback : annule le "date vide" sur TOUTES les factures (admin). */
+export const resetAllFacturesDateVide = createServerFn({ method: "POST" })
+  .middleware([requireNotFrozen])
+  .handler(async ({ context }) => {
+    const sb = context.supabase as any;
+    await assertAdmin(sb, context.userId);
+    const { data: rows, error } = await sb
+      .from("factures")
+      .update({ date_vide: false })
+      .eq("date_vide", true)
+      .select("id");
+    if (error) throw new Error(error.message);
+    return { updated: (rows ?? []).length };
   });

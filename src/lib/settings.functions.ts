@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 // Liste de repli si la RPC list_public_tables n'est pas disponible.
 const SQL_EXPORT_TABLES_FALLBACK = [
   "entreprise",
+  "entreprise_profils",
   "personnel",
   "clients",
   "client_felicitations",
@@ -17,6 +18,7 @@ const SQL_EXPORT_TABLES_FALLBACK = [
   "versements",
   "transactions",
   "progressive_measurements",
+  "factures",
   "demandes_mutuelles",
   "demande_mutuelle_history",
   "demande_mutuelle_commandes",
@@ -195,75 +197,70 @@ export const exportSqlBackup = createServerFn({ method: "POST" })
   });
 
 /**
- * Migration complète + seed : DDL (schéma, FK, RLS, policies, index, fonctions,
- * triggers, buckets) via la fonction public.dump_full_schema(), puis INSERTs
- * de toutes les lignes. Exécutable sur un projet Supabase vierge.
+ * Schéma complet rejouable sur un projet Supabase vierge (DDL seul,
+ * sans données). Nécessite que `.lovable/migrations/dump_full_schema.sql`
+ * ait été exécuté une fois pour installer public.dump_full_schema().
  */
-export const exportFullMigration = createServerFn({ method: "POST" })
+export const exportSchemaOnly = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
-
-    // 1) DDL via RPC (typage Supabase non régénéré : cast en any)
-    const { data: ddl, error: ddlErr } = await (supabase as any).rpc("dump_full_schema");
-    if (ddlErr) {
+    const { data, error } = await (supabase as any).rpc("dump_full_schema");
+    if (error) {
       throw new Error(
-        `RPC dump_full_schema indisponible : ${ddlErr.message}. ` +
-          `Exécutez d'abord la migration .lovable/migrations/dump_full_schema.sql ` +
-          `dans l'éditeur SQL Supabase.`,
+        `RPC dump_full_schema indisponible : ${error.message}. ` +
+          `Exécutez d'abord la migration .lovable/migrations/dump_full_schema.sql.`,
       );
     }
-    if (typeof ddl !== "string" || !ddl.length) {
+    if (typeof data !== "string" || !data.length) {
       throw new Error("dump_full_schema a renvoyé un résultat vide.");
     }
-
-    // 2) DML : INSERTs pour chaque table
-    let dml =
-      `\n-- =====================================================\n` +
-      `-- DONNÉES (seed)\n` +
-      `-- =====================================================\n\n` +
-      `BEGIN;\n\n`;
-
-    let totalRows = 0;
-    const errors: string[] = [];
-    const tables = await resolveTables(supabase);
-
-    for (const table of tables) {
-      const { data, error } = await supabase.from(table as any).select("*");
-      if (error) {
-        errors.push(`${table}: ${error.message}`);
-        dml += `-- Table ${table} : erreur de lecture (${error.message})\n\n`;
-        continue;
-      }
-      const rows = ((data ?? []) as unknown) as Record<string, unknown>[];
-      if (rows.length === 0) {
-        dml += `-- Table ${table} : vide\n\n`;
-        continue;
-      }
-
-      const colSet = new Set<string>();
-      for (const r of rows) for (const k of Object.keys(r)) colSet.add(k);
-      const cols = Array.from(colSet);
-      const types: Record<string, string> = {};
-      for (const c of cols) types[c] = inferType(rows.map((r) => r[c]));
-      const hasId = cols.includes("id");
-      const colList = cols.map(quoteIdent).join(", ");
-
-      dml += `-- Table: ${table} (${rows.length} lignes)\n`;
-      totalRows += rows.length;
-      for (const row of rows) {
-        const vals = cols.map((c) => sqlLiteral(row[c], types[c])).join(", ");
-        const conflict = hasId ? ` ON CONFLICT (id) DO NOTHING` : ``;
-        dml += `INSERT INTO public.${quoteIdent(table)} (${colList}) VALUES (${vals})${conflict};\n`;
-      }
-      dml += `\n`;
-    }
-
-    dml += `COMMIT;\n`;
-    if (errors.length) {
-      dml += `\n-- Erreurs :\n` + errors.map((e) => `-- ${e}`).join("\n") + `\n`;
-    }
-
-    return { sql: ddl + dml, totalRows };
+    return { sql: data };
   });
+
+/**
+ * Données seules (INSERTs) dans l'ordre topologique des FK. Les colonnes
+ * générées sont exclues, les FK orphelines vers auth.users sont remplacées
+ * par NULL.
+ */
+export const exportDataOnly = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    await assertAdmin(supabase, userId);
+    const { data, error } = await (supabase as any).rpc("dump_full_data");
+    if (error) {
+      throw new Error(
+        `RPC dump_full_data indisponible : ${error.message}. ` +
+          `Exécutez d'abord la migration .lovable/migrations/dump_full_schema.sql.`,
+      );
+    }
+    if (typeof data !== "string" || !data.length) {
+      throw new Error("dump_full_data a renvoyé un résultat vide.");
+    }
+    return { sql: data };
+  });
+
+/**
+ * Recréation des comptes auth.users + user_roles à partir de public.personnel.
+ * Mot de passe démo : `demo1234`.
+ */
+export const exportDemoAccounts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    await assertAdmin(supabase, userId);
+    const { data, error } = await (supabase as any).rpc("dump_demo_accounts");
+    if (error) {
+      throw new Error(
+        `RPC dump_demo_accounts indisponible : ${error.message}. ` +
+          `Exécutez d'abord la migration .lovable/migrations/dump_full_schema.sql.`,
+      );
+    }
+    if (typeof data !== "string" || !data.length) {
+      throw new Error("dump_demo_accounts a renvoyé un résultat vide.");
+    }
+    return { sql: data };
+  });
+

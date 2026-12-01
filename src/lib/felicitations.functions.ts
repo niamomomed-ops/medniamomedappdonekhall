@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireNotFrozen } from "@/integrations/supabase/freeze-middleware";
 
 function todayIsoDate(): string {
   const d = new Date();
@@ -29,7 +30,7 @@ export const listTodayFelicitations = createServerFn({ method: "GET" })
 
 /** Marks a client as felicitated for today (idempotent via unique constraint). */
 export const markClientFelicite = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireNotFrozen])
   .inputValidator((input) =>
     z.object({ client_id: z.string().uuid() }).parse(input),
   )

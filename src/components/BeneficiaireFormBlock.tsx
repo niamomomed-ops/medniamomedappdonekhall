@@ -1,4 +1,5 @@
 import { Input } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -31,6 +32,53 @@ export function isBeneficiaireValid(v: BeneficiaireValues): boolean {
     v.date.trim().length > 0 &&
     v.organisme.trim().length > 0 &&
     (v.organisme !== "Autre" || v.organismeAutre.trim().length > 0)
+  );
+}
+
+export function OrganismePicker({
+  organisme,
+  organismeAutre,
+  onChange,
+  label = "Organisme *",
+}: {
+  organisme: string;
+  organismeAutre: string;
+  onChange: (patch: { organisme?: string; organismeAutre?: string }) => void;
+  label?: string;
+}) {
+  return (
+    <div className="space-y-2">
+      <Label>{label}</Label>
+      <div className="flex flex-wrap gap-2">
+        {MUTUELLE_OPTIONS.map((opt) => {
+          const active = organisme === opt;
+          return (
+            <button
+              key={opt}
+              type="button"
+              onClick={() => onChange({ organisme: active ? "" : opt })}
+              className={cn(
+                "rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
+                active
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-background text-foreground hover:bg-muted",
+              )}
+            >
+              {opt}
+            </button>
+          );
+        })}
+      </div>
+      {organisme === "Autre" && (
+        <Input
+          className="mt-2"
+          value={organismeAutre}
+          onChange={(e) => onChange({ organismeAutre: e.target.value })}
+          placeholder="Préciser la mutuelle"
+          maxLength={150}
+        />
+      )}
+    </div>
   );
 }
 
@@ -86,47 +134,20 @@ export function BeneficiaireFormBlock({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="benef-date">Date de naissance *</Label>
-            <Input
+            <DateField
               id="benef-date"
-              type="date"
               value={values.date}
-              onChange={(e) => update({ date: e.target.value })}
+              onChange={(v) => update({ date: v })}
+              fromYear={1900}
+              toYear={new Date().getFullYear()}
             />
           </div>
-          <div className="space-y-2">
-            <Label>Organisme *</Label>
-            <div className="flex flex-wrap gap-2">
-              {MUTUELLE_OPTIONS.map((opt) => {
-                const active = values.organisme === opt;
-                return (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() =>
-                      update({ organisme: active ? "" : opt })
-                    }
-                    className={cn(
-                      "rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
-                      active
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border bg-background text-foreground hover:bg-muted",
-                    )}
-                  >
-                    {opt}
-                  </button>
-                );
-              })}
-            </div>
-            {values.organisme === "Autre" && (
-              <Input
-                className="mt-2"
-                value={values.organismeAutre}
-                onChange={(e) => update({ organismeAutre: e.target.value })}
-                placeholder="Préciser la mutuelle"
-                maxLength={150}
-              />
-            )}
-          </div>
+          <OrganismePicker
+            organisme={values.organisme}
+            organismeAutre={values.organismeAutre}
+            onChange={(patch) => update(patch)}
+          />
+
         </div>
       )}
     </div>

@@ -76,7 +76,7 @@ export function DeleteCommandeDialog({
           {avance > 0 && sameCaisse && (
             <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200">
               Une avance de <strong>{avance.toFixed(2)}</strong> a été encaissée sur
-              cette caisse. Une <strong>charge équivalente</strong> sera enregistrée
+              cette caisse. Une <strong>sortie équivalente</strong> sera enregistrée
               pour rembourser la caisse.
             </div>
           )}

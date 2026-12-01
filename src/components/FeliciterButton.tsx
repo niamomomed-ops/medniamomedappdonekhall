@@ -2,11 +2,13 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PartyPopper, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { buildWhatsappBirthdayUrl } from "@/lib/birthday";
+import { buildWhatsappBirthdayUrl, buildBirthdayMessage } from "@/lib/birthday";
+import { CopyMessageButton } from "@/components/CopyMessageButton";
 import {
   listTodayFelicitations,
   markClientFelicite,
 } from "@/lib/felicitations.functions";
+
 
 type Props = {
   clientId: string;
@@ -65,15 +67,19 @@ export function FeliciterButton({
   };
 
   return (
-    <Button
-      size={size}
-      onClick={handleClick}
-      disabled={markMut.isPending}
-      className={`bg-pink-500 text-white hover:bg-pink-600 ${className ?? ""}`}
-      title="Féliciter par WhatsApp"
-    >
-      <PartyPopper className="mr-1 h-3.5 w-3.5" />
-      🎉 Féliciter
-    </Button>
+    <div className={`inline-flex items-center gap-1 ${className ?? ""}`}>
+      <Button
+        size={size}
+        onClick={handleClick}
+        disabled={markMut.isPending}
+        className="bg-pink-500 text-white hover:bg-pink-600"
+        title="Féliciter par WhatsApp"
+      >
+        <PartyPopper className="mr-1 h-3.5 w-3.5" />
+        🎉 Féliciter
+      </Button>
+      <CopyMessageButton getMessage={() => buildBirthdayMessage(nomComplet)} />
+    </div>
   );
+
 }

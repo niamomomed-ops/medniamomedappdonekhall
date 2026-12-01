@@ -1,7 +1,10 @@
+import { useEffect } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
+import { PhoneInput } from "@/components/PhoneInput";
+import { useT } from "@/lib/i18n";
 
 export const MUTUELLE_OPTIONS = [
   "AMO",
@@ -27,7 +30,7 @@ export function emptyExtras(): ClientExtraValues {
     cin: "",
     mutuelle: "",
     mutuelle_autre: "",
-    whatsapp_same: true,
+    whatsapp_same: false,
     whatsapp: "",
   };
 }
@@ -72,10 +75,12 @@ export function ClientExtraFields({
   value,
   onChange,
   idPrefix = "cf",
+  showCin = false,
 }: {
   value: ClientExtraValues;
   onChange: (v: ClientExtraValues) => void;
   idPrefix?: string;
+  showCin?: boolean;
 }) {
   const set = <K extends keyof ClientExtraValues>(
     k: K,
@@ -84,16 +89,18 @@ export function ClientExtraFields({
 
   return (
     <div className="space-y-4">
-      <div className="space-y-2">
-        <Label htmlFor={`${idPrefix}-cin`}>CIN</Label>
-        <Input
-          id={`${idPrefix}-cin`}
-          value={value.cin}
-          onChange={(e) => set("cin", e.target.value)}
-          maxLength={50}
-          placeholder="Carte d'identité nationale"
-        />
-      </div>
+      {showCin && (
+        <div className="space-y-2">
+          <Label htmlFor={`${idPrefix}-cin`}>CIN</Label>
+          <Input
+            id={`${idPrefix}-cin`}
+            value={value.cin}
+            onChange={(e) => set("cin", e.target.value)}
+            maxLength={50}
+            placeholder="Carte d'identité nationale"
+          />
+        </div>
+      )}
 
       <div className="space-y-2">
         <Label>Mutuelle</Label>
@@ -139,33 +146,58 @@ export function WhatsappToggleField({
   value,
   onChange,
   idPrefix = "cf",
+  phone,
+  locked = false,
 }: {
   value: ClientExtraValues;
   onChange: (v: ClientExtraValues) => void;
   idPrefix?: string;
+  phone?: string;
+  /** Force la case cochée et interdit de la décocher (ex. tél indisponible). */
+  locked?: boolean;
 }) {
+  const t = useT();
+  const hasPhone = (phone ?? "").replace(/\D/g, "").length >= 4;
+  const disabled = locked || (phone !== undefined && !hasPhone);
   const set = <K extends keyof ClientExtraValues>(
     k: K,
     v: ClientExtraValues[K],
   ) => onChange({ ...value, [k]: v });
+
+  useEffect(() => {
+    if (!locked && disabled && value.whatsapp_same) set("whatsapp_same", false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [disabled, locked]);
+
   return (
     <div className="space-y-2">
-      <label className="flex cursor-pointer items-center gap-2 text-sm">
+      <label
+        className={cn(
+          "flex items-center gap-2 text-sm",
+          disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
+        )}
+        title={
+          locked
+            ? "Téléphone indisponible : WhatsApp restera vide"
+            : disabled
+              ? "Renseignez d'abord le numéro de téléphone"
+              : undefined
+        }
+      >
         <Checkbox
-          checked={value.whatsapp_same}
+          checked={locked || (value.whatsapp_same && !disabled)}
+          disabled={disabled}
           onCheckedChange={(c) => set("whatsapp_same", c === true)}
         />
-          Le numéro de téléphone est aussi WhatsApp
+          {t("label.phone_is_whatsapp")}
       </label>
-      {!value.whatsapp_same && (
+      {!locked && !(value.whatsapp_same && !disabled) && (
         <div className="space-y-2">
-          <Label htmlFor={`${idPrefix}-wa`}>Numéro WhatsApp</Label>
-          <Input
+          <Label htmlFor={`${idPrefix}-wa`}>{t("label.whatsapp_number")}</Label>
+          <PhoneInput
             id={`${idPrefix}-wa`}
             value={value.whatsapp}
-            onChange={(e) => set("whatsapp", e.target.value)}
-            maxLength={50}
-            placeholder="Numéro WhatsApp"
+            onChange={(v) => set("whatsapp", v)}
           />
         </div>
       )}

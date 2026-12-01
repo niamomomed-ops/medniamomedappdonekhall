@@ -3,6 +3,7 @@
 // adresse/téléphone — on ne superpose plus ces informations en code.
 
 import factureBg from "@/assets/facture-bg.png.asset.json";
+import { printDocument } from "@/lib/print/print";
 
 export type FacturePrintData = {
   numero_facture: string;
@@ -197,9 +198,9 @@ export function buildFactureHtml(f: FacturePrintData, _logoSignedUrl?: string | 
 }
 
 export function openFacturePrint(html: string) {
-  const w = window.open("", "_blank", "width=900,height=1000");
-  if (!w) return;
-  w.document.open();
-  w.document.write(html);
-  w.document.close();
+  void printDocument({
+    kind: "facture",
+    html,
+    fallbackWindow: { width: 900, height: 1000 },
+  });
 }

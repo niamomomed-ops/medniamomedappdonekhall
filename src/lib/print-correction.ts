@@ -1,4 +1,6 @@
 import { formatCorrectionDisplay } from "./correction-display";
+import { openBrowserPrint } from "./print/print";
+import { printHeaderHtml } from "./print/print-header";
 
 type Eye = {
   sphere: number | null;
@@ -44,9 +46,7 @@ export function printCorrection(input: PrintCorrectionInput): void {
 
   const name = (input.clientName ?? "").trim() || "Client";
 
-  const w = window.open("", "_blank", "width=300,height=600");
-  if (!w) return;
-  w.document.write(`<!DOCTYPE html>
+  const html = `<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>Correction</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
@@ -55,25 +55,17 @@ export function printCorrection(input: PrintCorrectionInput): void {
   .section{margin:4px 0}
   .label{font-weight:bold;font-size:11px}
   .value{font-size:12px;margin-top:2px}
-  @page{size:72mm auto;margin:3mm}
+  @page{size:72mm auto;margin:10mm 3mm}
 </style></head>
 <body>
+  ${printHeaderHtml(null)}
   <div class="name">${escapeHtml(name)}</div>
   ${lines.join("")}
-</body></html>`);
-  w.document.close();
-  w.focus();
-  w.onload = () => {
-    w.print();
-    w.close();
-  };
-  setTimeout(() => {
-    try {
-      w.print();
-      w.close();
-    } catch {}
-  }, 500);
+  <div style="height:10mm"></div>
+</body></html>`;
+  openBrowserPrint(html);
 }
+
 
 function escapeHtml(s: string): string {
   return s

@@ -18,6 +18,7 @@ import {
 import { useAuth } from "@/lib/auth";
 import { getOpenCaisseSummary, openNewCaisse } from "@/lib/caisses.functions";
 import { ConfirmCodeField } from "@/components/ConfirmCodeField";
+import { useFrozen } from "@/hooks/useFrozen";
 
 export function OpenCaisseButton() {
   const { role, session, loading } = useAuth();
@@ -25,7 +26,8 @@ export function OpenCaisseButton() {
   const fetchSummary = useServerFn(getOpenCaisseSummary);
   const doOpen = useServerFn(openNewCaisse);
 
-  const canSee = role === "admin" || role === "agent_vente";
+  const frozen = useFrozen();
+  const canSee = (role === "admin" || role === "agent_vente") && !frozen;
   const authReady = !loading && !!session && canSee;
 
   const { data: summary, isLoading: summaryLoading } = useQuery({
